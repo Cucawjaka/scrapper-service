@@ -1,4 +1,4 @@
-FROM python:3.11-slim AS app
+FROM python:3.12-slim AS app
 
 ENV POETRY_HOME="/opt/poetry" \
     POETRY_VIRTUALENVS_IN_PROJECT=true \
