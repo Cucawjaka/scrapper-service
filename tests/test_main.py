@@ -1,6 +1,3 @@
-
-
-
 def test_base() -> None:
-    assert True
+    """Базовый тест."""
     assert True
