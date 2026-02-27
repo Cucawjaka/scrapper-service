@@ -10,7 +10,7 @@ readme = "README.md"
 python = "^3.12"
 
 
-[tool.poetry.dev-dependencies]
+[tool.poetry.group.dev.dependencies]
 black = "^24.8.0"
 isort = "^5.13.2"
 ruff = "^0.6.1"
@@ -20,7 +20,19 @@ pytest-deadfixtures = "*"
 pytest-mock = "*"
 pytest-repeat = "*"
 pytest-asyncio = "*"
+mypy = "^1.19.1"
 
 [build-system]
 requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"
+
+
+[tool.mypy]
+# Расскомментируйте следующую строку, если используете Pydantic
+# plugins = ['pydantic.mypy']
+allow_redefinition = true
+ignore_missing_imports = true
+no_implicit_optional = true
+strict_equality = true
+warn_unused_ignores = true
+exclude = "^(.*/)?test_[\\w]*\\.py$|conftest\\.py|tests"
