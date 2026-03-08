@@ -8,9 +8,16 @@ readme = "README.md"
 
 [tool.poetry.dependencies]
 python = "^3.12"
+fastapi = "^0.129.0"
+httpx = "^0.28.1"
+uvicorn = "^0.41.0"
+structlog = "^25.5.0"
+pydantic-settings = "^2.13.1"
+dishka = "^1.8.0"
+grpcio = "^1.78.0"
 
 
-[tool.poetry.dev-dependencies]
+[tool.poetry.group.dev.dependencies]
 black = "^24.8.0"
 isort = "^5.13.2"
 ruff = "^0.6.1"
@@ -20,7 +27,108 @@ pytest-deadfixtures = "*"
 pytest-mock = "*"
 pytest-repeat = "*"
 pytest-asyncio = "*"
+mypy = ">=1.19.1,<2.0.0"
+grpcio-tools = ">=1.78.0,<2.0.0"
+
+[tool.ruff]
+line-length = 88
+indent-width = 4
+target-version = "py312"
+extend-exclude = ["**/*_pb2.py", "**/*_pb2.pyi", "**/*_pb2_grpc.py"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "A005", # Checks for modules that use the same names as Python standard-library modules.
+    "B008", # Checks for function calls in default function arguments.
+    "COM812", # Checks for the absence of trailing commas.
+    "D100", # Checks for undocumented public module definitions.
+    "D104", # Checks for undocumented public package definitions.
+    "D105", # Checks for undocumented magic method definitions.
+    "D107", # Checks for public __init__ method definitions that are missing docstrings.
+    "D203", # Checks for docstrings on class definitions that are not preceded by a blank line.
+    "D213", # Checks for docstring summary lines that are not positioned on the second physical line of the docstring.
+    "D407",
+    "G004", # Checks for uses of f-strings to format logging messages.
+    "ISC001", # Checks for implicitly concatenated strings on a single line.
+    "RUF001", # Checks for ambiguous Unicode characters in strings.
+    "RUF002", # Checks for ambiguous Unicode characters in docstrings.
+    "RUF003", # Checks for ambiguous Unicode characters in comments.
+    "T201", # Print statements
+    "S311" # Random choice allowed
+]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = [
+    "F401", # Checks for unused imports.
+]
+"tests/**.py" = [
+    "S101", # Checks for uses of the assert keyword.
+    "SLF001", # Checks for accesses on "private" class members.
+    "FBT001", # Checks for the use of boolean positional arguments in function definitions, as determined by the presence of a bool type hint.
+    "INP001" # Checks for adding __init__.py file
+]
+"functional_tests/**.py" = [
+    "S101", # Checks for uses of the assert keyword.
+]
+"migrations/**.py" = [
+    "D103", # Checks for undocumented public function definitions.
+]
+
+[tool.ruff.lint.isort]
+split-on-trailing-comma = false
+
+[tool.ruff.lint.pylint]
+max-args = 7
 
 [build-system]
 requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"
+
+[tool.pytest.ini_options]
+pythonpath = ["./src"]
+filterwarnings = [
+    "ignore:`dishka.integrations.starlette` will be removed in `dishka==2.0`:DeprecationWarning",
+]
+
+[tool.mypy]
+exclude = '''(?x)(
+    (^|/)tests/
+  | (^|/)src/infrastructure/grpc/protos/
+)'''
+
+[[tool.mypy.overrides]]
+module = [
+  "infrastructure.grpc.protos.bot_service.*",
+  "infrastructure.grpc.protos.scrapper_service.*",
+]
+ignore_errors = true
+follow_imports = "skip"
+
+[[tool.mypy.overrides]]
+module = [
+  "grpc",
+  "grpc.*",
+  "google.protobuf",
+  "google.protobuf.*",
+]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = [
+  "infrastructure.grpc_server.*",
+  "infrastructure.repositories.chat.grpc",
+  "infrastructure.repositories.link.grpc",
+]
+disallow_subclassing_any = false
+
+[tool.black]
+force-exclude = '''
+(
+  .*_pb2\.py
+  | .*_pb2\.pyi
+  | .*_pb2_grpc\.py
+)
+'''
+
+
