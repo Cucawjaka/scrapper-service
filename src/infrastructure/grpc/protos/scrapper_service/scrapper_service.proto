@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package scrapper_service;
+import "google/protobuf/empty.proto";
+
+// Описывает процедуры, доступные в scrapper service
+service ScrapperService {
+    // Для регестрирации чата
+  rpc RegisterChat (ChatInfo) returns (google.protobuf.Empty);
+    // Для удаления чата
+  rpc DeleteChat (ChatInfo) returns (google.protobuf.Empty);
+
+    // Для получения всех отслеживаемых ссылок
+  rpc GetTrackedLinks (ChatInfo) returns (ListLinksResponse);
+    // Для добавления отслеживания ссылки
+  rpc TrackLink (AddLinkRequest) returns (LinkResponse);
+    //  Для прекращения отслеживания ссылки
+  rpc UntrackLink (RemoveLinkRequest) returns (LinkResponse);
+}
+
+// Структура для передачи информации о чате
+message ChatInfo {
+  int64 chat_id = 1;
+}
+
+// Структура ответа с информацией о конкретной ссылке
+message LinkResponse {
+  string          id      = 1;
+  string          url     = 2;
+  repeated string tags    = 3;
+  repeated string filters = 4;
+}
+
+// Структура запроса для добавления новой ссылки
+message AddLinkRequest {
+  string          link    = 1;
+  repeated string tags    = 2;
+  repeated string filters = 3;
+  int64           chat_id = 4;
+}
+
+// Структура ответа при запросе списка ссылок
+message ListLinksResponse {
+  repeated LinkResponse links = 1;
+  int32                 size  = 2;
+}
+
+// Структура запроса для удаления ссылки
+message RemoveLinkRequest {
+  string link    = 1;
+  int64  chat_id = 2;
+}

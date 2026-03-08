@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package bot_service;
+
+import "google/protobuf/empty.proto";
+
+// Описывает процедуры, доступные в bot service
+service BotService {
+  // Обрабатывает обновление ссылки
+  rpc ProcessUpdate(LinkUpdate) returns (google.protobuf.Empty);
+}
+
+// Структуру данных для обновления ссылки
+message LinkUpdate {
+  string id = 1;
+  string url = 2;
+  string description = 3;
+  repeated int64 tg_chat_ids = 4;
+}
+
