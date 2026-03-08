@@ -5,6 +5,7 @@ help: ## Show this help
 .PHONY: lint
 lint: ## Run linters in format mode
 	black ./src ./tests
+	mypy ./src
 	ruff check ./src ./tests
 	pytest ./tests --dead-fixtures --dup-fixtures 
 
