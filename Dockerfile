@@ -15,4 +15,4 @@ COPY pyproject.toml poetry.lock ./
 RUN poetry install --no-root --with main
 
 COPY src /app
-ENTRYPOINT ["python", "main.py"]
+ENTRYPOINT ["poetry", "run", "python", "main.py"]
