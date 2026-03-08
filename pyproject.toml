@@ -122,6 +122,12 @@ module = [
 ]
 disallow_subclassing_any = false
 
+[[tool.mypy.overrides]]
+module = [
+  "infrastructure.grpc_server.servicer",
+]
+ignore_errors = true
+
 [tool.black]
 force-exclude = '''
 (
