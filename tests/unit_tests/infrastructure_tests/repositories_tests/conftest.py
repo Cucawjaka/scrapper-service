@@ -1,11 +1,10 @@
-from datetime import UTC, datetime
-
 import pytest
 
-from application.dto.link import LinkPollStateDTO, LinkToSaveDTO
+from application.dto.link import LinkDTO
 from domain.links.github import GitHubLink
 from infrastructure.repositories.chat.in_memory import ChatInMemoryRepository
 from infrastructure.repositories.in_memory_storage import (
+    chat_and_link_to_tags,
     chat_to_links,
     chats,
     link_to_chats,
@@ -23,6 +22,7 @@ def clear_in_memory_storage() -> None:
     chat_to_links.clear()
     link_to_chats.clear()
     poll_state.clear()
+    chat_and_link_to_tags.clear()
 
 
 @pytest.fixture
@@ -40,18 +40,14 @@ def link_repository() -> LinkInMemoryRepository:
 @pytest.fixture
 def github_link() -> GitHubLink:
     """Создает экземпляр GitHubLink для тестов."""
-    return GitHubLink(
-        url="https://github.com/octocat/Hello-World", tags=["work"], filters=[]
-    )
+    return GitHubLink(url="https://github.com/octocat/Hello-World")
 
 
 @pytest.fixture
-def link_to_save(github_link: GitHubLink) -> LinkToSaveDTO:
-    """Создает LinkToSaveDTO для тестов."""
-    return LinkToSaveDTO(
+def link_to_save(github_link: GitHubLink) -> LinkDTO:
+    """Создает LinkDTO для тестов."""
+    return LinkDTO(
         link=github_link,
         chat_id=1,
-        poll_state=LinkPollStateDTO.default_poll_state(
-            current_time=datetime(2026, 1, 1, tzinfo=UTC)
-        ),
+        tags=[],
     )

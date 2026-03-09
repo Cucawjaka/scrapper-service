@@ -20,7 +20,7 @@ async def test_execute(
 ) -> None:
     """Проверяет успешный цикл опроса ссылок."""
     current_time = datetime(2026, 1, 1, tzinfo=UTC)
-    link = GitHubLink(url="https://github.com/octocat/Hello-World", tags=[], filters=[])
+    link = GitHubLink(url="https://github.com/octocat/Hello-World")
 
     links_to_poll = [link]
     poll_result = LinkPollResultDTO(link=link, last_updated_at=current_time)

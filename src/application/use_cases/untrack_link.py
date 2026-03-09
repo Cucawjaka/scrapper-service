@@ -1,9 +1,8 @@
 import structlog
 
-from application.dto.link import LinkToDeleteDTO
+from application.dto.link import LinkDTO, LinkToDeleteDTO
 from application.interfaces.repositories.chat import IChatRepository
 from application.interfaces.repositories.link import ILinkRepository
-from domain.links.abstract import AbstractLink
 from errors.application import LinkDoesNotExistError, NotFoundError
 
 logger = structlog.getLogger(__name__)
@@ -18,14 +17,14 @@ class UntrackLinkUseCase:
         self._link_repository = link_repository
         self._chat_repository = chat_repository
 
-    async def execute(self, link_delete_dto: LinkToDeleteDTO) -> AbstractLink:
+    async def execute(self, link_delete_dto: LinkToDeleteDTO) -> LinkDTO:
         """Выполняет use_case.
 
         Args:
             link_delete_dto (LinkToDeleteDTO): информация о ссылке для удаления
 
         Returns:
-            AbstractLink: информация об удаленной ссылке
+            LinkDTO: информация об удаленной ссылке
 
         Raises:
             NotFoundError: при попытке удалить несуществующую ссылку или ссылку для

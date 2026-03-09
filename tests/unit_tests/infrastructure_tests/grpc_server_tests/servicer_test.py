@@ -5,6 +5,7 @@ from grpc.aio import ServicerContext
 from pytest_mock import MockerFixture, MockType
 
 import infrastructure.grpc.protos.scrapper_service.scrapper_service_pb2 as pb2
+from application.dto.link import LinkDTO
 from errors.application import (
     ChatDoesNotExistError,
     ChatIsAlreadyRegisterError,
@@ -173,17 +174,26 @@ async def test_delete_chat_with_unhandled_error(
 
 @pytest.mark.asyncio
 async def test_get_tracked_links(
+    mocker: MockerFixture,
     mock_context: MockType,
     mock_use_case: MockType,
 ) -> None:
     """Проверяет успешное получение списка ссылок."""
-    link1 = type(
-        "Link", (), {"id": "1", "url": "https://example.com", "tags": [], "filters": []}
+    link1 = LinkDTO(
+        link=mocker.Mock(
+            id="1",
+            url="https://example.com",
+        ),
+        tags=[],
+        chat_id=1,
     )
-    link2 = type(
-        "Link",
-        (),
-        {"id": "2", "url": "https://github.com", "tags": ["work"], "filters": ["new"]},
+    link2 = LinkDTO(
+        link=mocker.Mock(
+            id="2",
+            url="https://github.com",
+        ),
+        tags=["work"],
+        chat_id=1,
     )
 
     mock_use_case.execute.return_value = [link1, link2]
@@ -257,8 +267,6 @@ async def test_track_link(
     domain_link = mocker.Mock(
         id="1",
         url="https://github.com/octocat/Hello-World",
-        tags=["work"],
-        filters=["new"],
     )
     link_factory.create.return_value = domain_link
 
@@ -266,7 +274,7 @@ async def test_track_link(
         request=pb2.AddLinkRequest(
             link="https://github.com/octocat/Hello-World",
             tags=["work"],
-            filters=["new"],
+            filters=[],
             chat_id=1,
         ),
         context=mock_context,
@@ -278,12 +286,10 @@ async def test_track_link(
     assert result.id == "1"
     assert result.url == "https://github.com/octocat/Hello-World"
     assert list(result.tags) == ["work"]
-    assert list(result.filters) == ["new"]
+    assert list(result.filters) == []
 
     link_factory.create.assert_called_once_with(
         str_link="https://github.com/octocat/Hello-World",
-        tags=["work"],
-        filters=["new"],
     )
     mock_use_case.execute.assert_awaited_once()
     passed_dto = mock_use_case.execute.await_args.kwargs["link"]
@@ -489,9 +495,12 @@ async def test_untrack_link(
 ) -> None:
     """Проверяет успешное удаление ссылки из отслеживания."""
     mock_use_case.execute.return_value = mocker.Mock(
-        id="1",
+        link=mocker.Mock(
+            id="1",
+            url="https://github.com/octocat/Hello-World",
+        ),
         tags=["work"],
-        filters=["new"],
+        filters=[],
     )
 
     result = await ScrapperServiceServicer()._untrack_link(
@@ -507,7 +516,7 @@ async def test_untrack_link(
     assert result.id == "1"
     assert result.url == "https://github.com/octocat/Hello-World"
     assert list(result.tags) == ["work"]
-    assert list(result.filters) == ["new"]
+    assert list(result.filters) == []
 
 
 @pytest.mark.asyncio

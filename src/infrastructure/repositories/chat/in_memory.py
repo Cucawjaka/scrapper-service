@@ -8,6 +8,7 @@ from errors.application import (
     LinkDoesNotExistError,
 )
 from infrastructure.repositories.in_memory_storage import (
+    chat_and_link_to_tags,
     chat_to_links,
     chats,
     link_to_chats,
@@ -20,6 +21,7 @@ class ChatInMemoryRepository:
     _chats: ClassVar[dict[int, ChatDTO]] = chats
     _link_to_chats: ClassVar[dict[str, set[int]]] = link_to_chats
     _chat_to_links: ClassVar[dict[int, set[str]]] = chat_to_links
+    _chat_and_link_to_tags: dict[tuple[int, str], set[str]] = chat_and_link_to_tags
 
     async def add(self, chat_id: int) -> ChatDTO:
         """Сохраняет чат.
@@ -63,6 +65,7 @@ class ChatInMemoryRepository:
             raise ChatDoesNotExistError(msg=msg) from None
         self._chat_to_links.pop(chat_id, None)
         for link_url in self._link_to_chats:
+            self._chat_and_link_to_tags.pop((chat_id, link_url), None)
             self._link_to_chats[link_url].discard(chat_id)
 
     async def is_exists(self, chat_id: int) -> bool:

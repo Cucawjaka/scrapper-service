@@ -12,7 +12,7 @@ from errors.application import (
 )
 from infrastructure.clients.api.github import LAST_UPDATED_FIELD_NAME, GitHubAPIClient
 
-link = GitHubLink(url="https://github.com/octocat/Hello-World", tags=[], filters=[])
+link = GitHubLink(url="https://github.com/octocat/Hello-World")
 
 
 @pytest.mark.asyncio
@@ -106,9 +106,7 @@ async def test_get_many(
     github_client: GitHubAPIClient,
 ) -> None:
     """Проверяет получение результатов и ошибок для нескольких ссылок."""
-    link2 = GitHubLink(
-        url="https://github.com/octocat/Spoon-Knife", tags=[], filters=[]
-    )
+    link2 = GitHubLink(url="https://github.com/octocat/Spoon-Knife")
     success_result = mocker.Mock(link=link)
 
     get_mock = mocker.patch.object(github_client, "get")

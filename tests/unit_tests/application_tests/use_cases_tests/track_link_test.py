@@ -1,9 +1,7 @@
-from datetime import UTC, datetime
-
 import pytest
 from pytest_mock import AsyncMockType, MockerFixture
 
-from application.dto.link import LinkPollStateDTO, LinkToSaveDTO
+from application.dto.link import LinkDTO
 from application.use_cases.track_link import TrackLinkUseCase
 from domain.links.github import GitHubLink
 from errors.application import (
@@ -13,12 +11,10 @@ from errors.application import (
     LinkIsIncorrectError,
 )
 
-link = LinkToSaveDTO(
-    link=GitHubLink(
-        url="https://github.com/octocat/Hello-World", tags=["work"], filters=[]
-    ),
+link = LinkDTO(
+    link=GitHubLink(url="https://github.com/octocat/Hello-World"),
     chat_id=1,
-    poll_state=LinkPollStateDTO.default_poll_state(datetime(2026, 1, 1, tzinfo=UTC)),
+    tags=["work"],
 )
 
 

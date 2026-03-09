@@ -57,14 +57,13 @@ class LinkPollStateDTO:
 
 
 @dataclass(frozen=True, slots=True)
-class LinkToSaveDTO:
+class LinkDTO:
     """DTO для сохранения ссылки."""
 
     link: AbstractLink
+    tags: list[str]
     chat_id: int
-    poll_state: LinkPollStateDTO = field(
-        default_factory=LinkPollStateDTO.default_poll_state
-    )
+    filters: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)

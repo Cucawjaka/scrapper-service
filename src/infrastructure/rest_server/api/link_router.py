@@ -5,7 +5,7 @@ from dishka.integrations.fastapi import DishkaRoute, FromDishka
 from fastapi import APIRouter, Header
 from pydantic import HttpUrl
 
-from application.dto.link import LinkToDeleteDTO, LinkToSaveDTO
+from application.dto.link import LinkDTO, LinkToDeleteDTO
 from application.factories.link import LinkFactory
 from application.use_cases.list_links import ListLinksUseCase
 from application.use_cases.track_link import TrackLinkUseCase
@@ -60,8 +60,8 @@ async def get_tracked_links(
     return ListLinksResponse(
         links=[
             LinkResponse(
-                id=link.id,
-                url=HttpUrl(link.url),
+                id=link.link.id,
+                url=HttpUrl(link.link.url),
                 tags=link.tags,
                 filters=link.filters,
             )
@@ -112,10 +112,9 @@ async def track_link(
         link=body.link,
     )
 
-    link = LinkToSaveDTO(
-        link=link_factory.create(
-            str_link=str(body.link), tags=body.tags, filters=body.filters
-        ),
+    link = LinkDTO(
+        link=link_factory.create(str_link=str(body.link)),
+        tags=body.tags,
         chat_id=tg_chat_id,
     )
 
@@ -172,7 +171,7 @@ async def untrack_link(
     )
 
     return LinkResponse(
-        id=deleted_link.id,
+        id=deleted_link.link.id,
         url=body.link,
         tags=deleted_link.tags,
         filters=deleted_link.filters,

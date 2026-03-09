@@ -1,6 +1,6 @@
 import structlog
 
-from application.dto.link import LinkToSaveDTO
+from application.dto.link import LinkDTO
 from application.interfaces.repositories.chat import IChatRepository
 from application.interfaces.repositories.link import ILinkRepository
 from application.services.polling import PollingService
@@ -22,11 +22,11 @@ class TrackLinkUseCase:
         self._chat_repository = chat_repository
         self._polling_service = polling_service
 
-    async def execute(self, link: LinkToSaveDTO) -> None:
+    async def execute(self, link: LinkDTO) -> None:
         """Добавляет ссылку в отслеживание.
 
         Args:
-            link (LinkToSaveDTO): DTO с информацией о ссылке для отслеживания
+            link (LinkDTO): DTO с информацией о ссылке для отслеживания
 
         Raises:
             ChatDoesNotExistError: при попытке добавить ссылку для чата, который не

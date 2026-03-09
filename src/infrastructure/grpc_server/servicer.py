@@ -6,7 +6,7 @@ from pydantic import HttpUrl, TypeAdapter, ValidationError
 
 import infrastructure.grpc.protos.scrapper_service.scrapper_service_pb2 as pb2
 import infrastructure.grpc.protos.scrapper_service.scrapper_service_pb2_grpc as pb2_grpc
-from application.dto.link import LinkToDeleteDTO, LinkToSaveDTO
+from application.dto.link import LinkDTO, LinkToDeleteDTO
 from application.factories.link import LinkFactory
 from application.use_cases.chat_delete import ChatDeleteUseCase
 from application.use_cases.chat_register import ChatRegisterUseCase
@@ -184,8 +184,8 @@ class ScrapperServiceServicer(pb2_grpc.ScrapperServiceServicer):
             return pb2.ListLinksResponse(
                 links=[
                     pb2.LinkResponse(
-                        id=link.id,
-                        url=link.url,
+                        id=link.link.id,
+                        url=link.link.url,
                         tags=link.tags,
                         filters=link.filters,
                     )
@@ -238,13 +238,12 @@ class ScrapperServiceServicer(pb2_grpc.ScrapperServiceServicer):
 
         try:
             url_adapter.validate_python(request.link)
-            link = LinkToSaveDTO(
+            link = LinkDTO(
                 link=link_factory.create(
                     str_link=str(request.link),
-                    tags=list(request.tags),
-                    filters=list(request.filters),
                 ),
                 chat_id=request.chat_id,
+                tags=list(request.tags),
             )
 
             await use_case.execute(link=link)
@@ -354,7 +353,7 @@ class ScrapperServiceServicer(pb2_grpc.ScrapperServiceServicer):
             )
 
             return pb2.LinkResponse(
-                id=deleted_link.id,
+                id=deleted_link.link.id,
                 url=request.link,
                 tags=deleted_link.tags,
                 filters=deleted_link.filters,

@@ -15,15 +15,11 @@ class LinkFactory:
             "stackoverflow.com": StackoverflowLink,
         }
 
-    def create(
-        self, str_link: str, tags: list[str], filters: list[str]
-    ) -> AbstractLink:
+    def create(self, str_link: str) -> AbstractLink:
         """Создает класс ссылки.
 
         Args:
             str_link (str): ссылка в виде строки
-            tags (list[str]): теги ссылки
-            filters (list[str]): фильтры ссылки
 
         Raises:
             LinkIsNotSupportedError: при попытке создания неподдерживаемой ссылки
@@ -42,4 +38,4 @@ class LinkFactory:
             msg = f"Неподдерживаемый тип ссылки: {domain}"
             raise LinkIsNotSupportedError(msg)
 
-        return link_cls(url=str_link, tags=tags, filters=filters)
+        return link_cls(url=str_link)

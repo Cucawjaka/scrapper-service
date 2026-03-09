@@ -20,12 +20,8 @@ async def test_notify_bot_service(
     """Проверяет отправку уведомлений в bot service и сбор ошибок."""
     current_time = datetime(2026, 1, 1, tzinfo=UTC)
 
-    link1 = GitHubLink(
-        url="https://github.com/octocat/Hello-World", tags=[], filters=[]
-    )
-    link2 = GitHubLink(
-        url="https://github.com/octocat/Spoon-Knife", tags=[], filters=[]
-    )
+    link1 = GitHubLink(url="https://github.com/octocat/Hello-World")
+    link2 = GitHubLink(url="https://github.com/octocat/Spoon-Knife")
 
     links = [
         LinkPollResultDTO(link=link1, last_updated_at=current_time),
@@ -64,12 +60,8 @@ async def test_notify_bot_service_with_link_does_not_exist_error(
     """Проверяет обработку LinkDoesNotExistError при получении чатов."""
     current_time = datetime(2026, 1, 1, tzinfo=UTC)
 
-    link1 = GitHubLink(
-        url="https://github.com/octocat/Hello-World", tags=[], filters=[]
-    )
-    link2 = GitHubLink(
-        url="https://github.com/octocat/Spoon-Knife", tags=[], filters=[]
-    )
+    link1 = GitHubLink(url="https://github.com/octocat/Hello-World")
+    link2 = GitHubLink(url="https://github.com/octocat/Spoon-Knife")
 
     links = [
         LinkPollResultDTO(link=link1, last_updated_at=current_time),

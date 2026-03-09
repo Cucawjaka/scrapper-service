@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Protocol
 
-from application.dto.link import LinkToDeleteDTO, LinkToSaveDTO
+from application.dto.link import LinkDTO, LinkToDeleteDTO
 from application.dto.notification import LinkPollResultDTO
 from domain.links.abstract import AbstractLink
 
@@ -9,11 +9,11 @@ from domain.links.abstract import AbstractLink
 class ILinkRepository(Protocol):
     """Интерфейс репозитория для работы со ссылками."""
 
-    async def add(self, link: LinkToSaveDTO) -> None:
+    async def add(self, link: LinkDTO) -> None:
         """Сохраняет ссылку.
 
         Args:
-            link (LinkToSaveDTO): ссылка для сохранения
+            link (LinkDTO): ссылка для сохранения
 
         Raises:
             LinkIsAlreadyTrackedError: при попытке повторного отслеживания ссылки
@@ -22,14 +22,14 @@ class ILinkRepository(Protocol):
         """
         ...
 
-    async def get_all_by_chat_id(self, chat_id: int) -> list[AbstractLink]:
+    async def get_all_by_chat_id(self, chat_id: int) -> list[LinkDTO]:
         """Получает все отслеживаемые ссылки для чата.
 
         Args:
             chat_id (int): ID чата в телеграм
 
         Returns:
-            list[AbstractLink]: список отслеживаемых ссылок
+            list[LinkDTO]: список отслеживаемых ссылок
 
         Raises:
             IntegrationError: при ошибках интеграции с внешними сервисами
@@ -37,7 +37,7 @@ class ILinkRepository(Protocol):
         """
         ...
 
-    async def untrack(self, link: LinkToDeleteDTO) -> AbstractLink:
+    async def untrack(self, link: LinkToDeleteDTO) -> LinkDTO:
         """Удаляет связь ссылки с конкретным чатом.
 
         Метод асинхронный для соответствия интерфейсу ILinkRepository
@@ -46,7 +46,7 @@ class ILinkRepository(Protocol):
             link (LinkToDeleteDTO): DTO с информацией об удаляемой ссылке
 
         Returns:
-            AbstractLink: информация об удаленной ссылке
+            LinkDTO: информация об удаленной ссылке
 
         Raises:
             LinkDoesNotExistError: при попытке удаления несуществующей ссылки

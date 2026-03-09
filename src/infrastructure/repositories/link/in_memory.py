@@ -1,11 +1,12 @@
 from datetime import datetime
 from typing import ClassVar
 
-from application.dto.link import LinkPollStateDTO, LinkToDeleteDTO, LinkToSaveDTO
+from application.dto.link import LinkDTO, LinkPollStateDTO, LinkToDeleteDTO
 from application.dto.notification import LinkPollResultDTO
 from domain.links.abstract import AbstractLink
 from errors.application import LinkDoesNotExistError, LinkIsAlreadyTrackedError
 from infrastructure.repositories.in_memory_storage import (
+    chat_and_link_to_tags,
     chat_to_links,
     link_to_chats,
     links,
@@ -20,14 +21,16 @@ class LinkInMemoryRepository:
     _chat_to_links: ClassVar[dict[int, set[str]]] = chat_to_links
     _link_to_chats: ClassVar[dict[str, set[int]]] = link_to_chats
     _poll_state: ClassVar[dict[str, LinkPollStateDTO]] = poll_state
+    _chat_and_link_to_tags: dict[tuple[int, str], set[str]] = chat_and_link_to_tags
 
-    async def add(self, link: LinkToSaveDTO) -> None:
+    async def add(self, link: LinkDTO, current_time: datetime | None = None) -> None:
         """Сохраняет ссылку.
 
         Метод асинхронный для соответствия интерфейсу ILinkRepository
 
         Args:
-            link (LinkToSaveDTO): ссылка для сохранения
+            link (LinkDTO): ссылка для сохранения
+            current_time (datetime | None): текущее время для установки
 
         Raises:
             LinkIsAlreadyTrackedError: при попытке повторного отслеживания ссылки
@@ -46,11 +49,14 @@ class LinkInMemoryRepository:
             msg = f"Ссылка {link.link.url} уже отслеживается для чата {link.chat_id}"
             raise LinkIsAlreadyTrackedError(msg=msg)
 
-        self._poll_state[link.link.url] = link.poll_state
+        self._poll_state[link.link.url] = LinkPollStateDTO.default_poll_state(
+            current_time=current_time
+        )
+        self._chat_and_link_to_tags[(link.chat_id, link.link.url)] = set(link.tags)
         self._chat_to_links[link.chat_id].add(link.link.url)
         self._link_to_chats[link.link.url].add(link.chat_id)
 
-    async def get_all_by_chat_id(self, chat_id: int) -> list[AbstractLink]:
+    async def get_all_by_chat_id(self, chat_id: int) -> list[LinkDTO]:
         """Получает все отслеживаемые ссылки для чата.
 
         Метод асинхронный для соответствия интерфейсу ILinkRepository
@@ -59,13 +65,20 @@ class LinkInMemoryRepository:
             chat_id (int): ID чата в телеграм
 
         Returns:
-            list[AbstractLink]: список отслеживаемых ссылок
+            list[LinkDTO]: список отслеживаемых ссылок
 
         """
         urls = self._chat_to_links.get(chat_id, set())
-        return [self._links[url] for url in urls]
+        return [
+            LinkDTO(
+                link=self._links[url],
+                tags=list(self._chat_and_link_to_tags.get((chat_id, url), [])),
+                chat_id=chat_id,
+            )
+            for url in urls
+        ]
 
-    async def untrack(self, link: LinkToDeleteDTO) -> AbstractLink:
+    async def untrack(self, link: LinkToDeleteDTO) -> LinkDTO:
         """Удаляет связь ссылки с конкретным чатом.
 
         Метод асинхронный для соответствия интерфейсу ILinkRepository
@@ -74,7 +87,7 @@ class LinkInMemoryRepository:
             link (LinkToDeleteDTO): DTO с информацией об удаляемой ссылке
 
         Returns:
-            AbstractLink: информация об удаленной ссылке
+            LinkDTO: информация об удаленной ссылке
 
         Raises:
             LinkDoesNotExistError: при попытке удаления несуществующей ссылки
@@ -89,12 +102,21 @@ class LinkInMemoryRepository:
 
         self._link_to_chats[link.url].remove(link.chat_id)
         self._chat_to_links[link.chat_id].remove(link.url)
+        tags = self._chat_and_link_to_tags.pop((link.chat_id, link.url), None)
 
         if not self._link_to_chats[link.url]:
             self._link_to_chats.pop(link.url, None)
             self._poll_state.pop(link.url, None)
-            return self._links.pop(link.url)
-        return self._links[link.url]
+            return LinkDTO(
+                link=self._links.pop(link.url),
+                tags=list(tags) if tags is not None else [],
+                chat_id=link.chat_id,
+            )
+        return LinkDTO(
+            link=self._links[link.url],
+            tags=list(tags) if tags is not None else [],
+            chat_id=link.chat_id,
+        )
 
     async def delete(self, link: AbstractLink) -> None:
         """Удаляет ссылку из отслеживания для всех чатов.
@@ -114,6 +136,7 @@ class LinkInMemoryRepository:
 
         chat_ids = self._link_to_chats.pop(link.url, set())
         for chat_id in chat_ids:
+            self._chat_and_link_to_tags.pop((chat_id, link.url), None)
             self._chat_to_links[chat_id].remove(link.url)
         self._poll_state.pop(link.url, None)
         self._links.pop(link.url, None)

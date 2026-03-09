@@ -19,7 +19,7 @@ from errors.application import LinkIsIncorrectError
 )
 def test_get_api_path(url: str, expected_path: str) -> None:
     """Проверяет формирование API пути для Stack Overflow ссылки."""
-    link = StackoverflowLink(url=url, tags=[], filters=[])
+    link = StackoverflowLink(url=url)
 
     result = link.get_api_path()
 
@@ -36,7 +36,7 @@ def test_get_api_path(url: str, expected_path: str) -> None:
 )
 def test_get_api_path_with_invalid_url(url: str) -> None:
     """Проверяет ошибку для некорректной Stack Overflow ссылки."""
-    link = StackoverflowLink(url=url, tags=[], filters=[])
+    link = StackoverflowLink(url=url)
 
     with pytest.raises(LinkIsIncorrectError) as exc_info:
         link.get_api_path()

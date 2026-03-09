@@ -14,8 +14,6 @@ from infrastructure.clients.api.stackoverflow import (
 
 link = StackoverflowLink(
     url="https://stackoverflow.com/questions/12345/question-title",
-    tags=[],
-    filters=[],
 )
 
 
@@ -116,8 +114,6 @@ async def test_get_many(
     """Проверяет получение результатов и ошибок для нескольких ссылок."""
     link2 = StackoverflowLink(
         url="https://stackoverflow.com/questions/67890/example",
-        tags=[],
-        filters=[],
     )
     success_result = mocker.Mock(link=link)
 

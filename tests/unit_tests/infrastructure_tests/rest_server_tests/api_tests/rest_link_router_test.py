@@ -2,7 +2,7 @@ import pytest
 from pydantic import HttpUrl
 from pytest_mock import AsyncMockType, MockerFixture
 
-from application.dto.link import LinkToDeleteDTO, LinkToSaveDTO
+from application.dto.link import LinkDTO, LinkToDeleteDTO
 from infrastructure.rest_server.api.link_router import (
     get_tracked_links,
     track_link,
@@ -22,7 +22,10 @@ async def test_get_tracked_links(
 ) -> None:
     """Проверяет обработку запроса на получение отслеживаемых ссылок."""
     link = mocker.Mock(
-        id="1",
+        link=mocker.Mock(
+            id="1",
+            url="https://github.com/octocat/Hello-World",
+        ),
         url="https://github.com/octocat/Hello-World",
         tags=["work"],
         filters=[],
@@ -86,14 +89,12 @@ async def test_track_link(
     )
 
     mock_link_factory.create.assert_called_once_with(
-        str_link="https://github.com/octocat/Hello-World",
-        tags=["work"],
-        filters=[],
+        str_link="https://github.com/octocat/Hello-World"
     )
     mock_use_case.execute.assert_awaited_once()
 
     execute_call = mock_use_case.execute.await_args.kwargs["link"]
-    assert isinstance(execute_call, LinkToSaveDTO)
+    assert isinstance(execute_call, LinkDTO)
     assert execute_call.chat_id == 1
 
     logger_info_mock.assert_called_once_with(
@@ -112,7 +113,7 @@ async def test_untrack_link(
     body = RemoveLinkRequest(link=HttpUrl("https://github.com/octocat/Hello-World"))
 
     mock_use_case.execute.return_value = mocker.Mock(
-        id="1",
+        link=mocker.Mock(id="1"),
         tags=["work"],
         filters=[],
     )
