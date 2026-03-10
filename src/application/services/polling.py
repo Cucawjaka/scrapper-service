@@ -1,9 +1,9 @@
 from application.dto.notification import LinkPollResultDTO
+from application.interfaces.clients.github_client import IGitHubClient
+from application.interfaces.clients.stackoverflow_client import IStackoverflowClient
 from domain.links.abstract import AbstractLink
 from domain.links.github import GitHubLink
 from domain.links.stackoverflow import StackoverflowLink
-from infrastructure.clients.api.github import GitHubAPIClient
-from infrastructure.clients.api.stackoverflow import StackoverflowAPIClient
 
 
 class PollingService:
@@ -11,8 +11,8 @@ class PollingService:
 
     def __init__(
         self,
-        github_client: GitHubAPIClient,
-        stackoverflow_client: StackoverflowAPIClient,
+        github_client: IGitHubClient,
+        stackoverflow_client: IStackoverflowClient,
     ) -> None:
         self._github_client = github_client
         self._stackoverflow_client = stackoverflow_client

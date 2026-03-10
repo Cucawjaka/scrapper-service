@@ -6,6 +6,7 @@ import uvicorn
 from config import AppConfig, RestServerConfig
 from di.container import create_container
 from di.providers.grpc_clients import GRPCClientsProvider
+from di.providers.rest_noop_clients import RestNoopClientsProvider
 from infrastructure.poller_runner import PollerRunner
 from infrastructure.rest_server.bootstrap import create_app
 from logger_config import configure_logging
@@ -37,9 +38,17 @@ def main() -> None:
         grpc_mode=app_config.grpc_server_mode,
     )
 
-    if app_config.grpc_client_mode:
+    if app_config.test_mode:
         container = create_container(
-            clients_provider=GRPCClientsProvider(),
+            clients_provider=(
+                RestNoopClientsProvider() if app_config.grpc_client_mode else None
+            ),
+        )
+    elif app_config.grpc_client_mode:
+        container = create_container(
+            clients_provider=(
+                GRPCClientsProvider() if app_config.grpc_client_mode else None
+            ),
         )
     else:
         container = create_container()

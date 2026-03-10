@@ -6,6 +6,8 @@ import httpx
 from dishka import Provider, Scope, provide
 
 from application.interfaces.clients.bot import IBotClient
+from application.interfaces.clients.github_client import IGitHubClient
+from application.interfaces.clients.stackoverflow_client import IStackoverflowClient
 from config import HTTPClientsConfig
 from infrastructure.clients.api.github import (
     GITHUB_API_URL,
@@ -61,7 +63,7 @@ class RestClientsProvider(Provider):
         client = httpx.AsyncClient(base_url=GITHUB_API_URL)
         client.headers = {
             "Accept": "application/vnd.github+json",
-            "Authorization": f"Bearer {rest_client_config.github_token}",
+            "Authorization": f"Bearer {rest_client_config.github_token.get_secret_value()}",  # noqa: E501
             "X-GitHub-Api-Version": "2022-11-28",
         }
         try:
@@ -77,7 +79,7 @@ class RestClientsProvider(Provider):
         client = httpx.AsyncClient(base_url=STACKOVERFLOW_API_URL)
         client.params = {"site": "stackoverflow"}
         client.headers = {
-            "Authorization": f"Bearer {rest_client_config.stackoverflow_token}"
+            "Authorization": f"Bearer {rest_client_config.stackoverflow_token.get_secret_value()}",  # noqa: E501
         }
         try:
             yield StackOverflowHttpxClient(client)
@@ -94,7 +96,7 @@ class RestClientsProvider(Provider):
         self,
         github_httpx: GitHubHttpxClient,
         github_semaphore: GitHubSemaphore,
-    ) -> GitHubAPIClient:
+    ) -> IGitHubClient:
         """Создает экземпляр GitHubAPIClient."""
         return GitHubAPIClient(client=github_httpx, semaphore=github_semaphore)
 
@@ -103,7 +105,7 @@ class RestClientsProvider(Provider):
         self,
         stackoverflow_httpx: StackOverflowHttpxClient,
         stackoverflow_semaphore: StackOverflowSemaphore,
-    ) -> StackoverflowAPIClient:
+    ) -> IStackoverflowClient:
         """Создает экземпляр StackoverflowAPIClient."""
         return StackoverflowAPIClient(
             client=stackoverflow_httpx, semaphore=stackoverflow_semaphore
