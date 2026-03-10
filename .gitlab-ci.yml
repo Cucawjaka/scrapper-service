@@ -32,14 +32,15 @@ Run linters and tests:
   tags:
     - dind
   before_script:
-    - | 
+    - |
       export PATH="$POETRY_HOME/bin:$PATH"
       apt-get update && apt-get install -y curl docker-cli
       curl -sSL https://install.python-poetry.org | python -
       poetry install --no-root --with dev
       echo "$CI_JOB_TOKEN" | docker login gitlab.education.tbank.ru:443 -u gitlab-ci-token --password-stdin
   script:
-    - | 
+    - |
       poetry run black --check .
       poetry run ruff check --output-format=github --target-version=py311
       poetry run pytest tests --dead-fixtures --dup-fixtures
+      poetry run pytest tests
