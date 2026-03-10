@@ -41,6 +41,15 @@ def url(image: DockerImage) -> Generator[str, None, None]:
         DockerContainer(image=str(image))
         .with_exposed_ports(8001)
         .with_env_file(ROOT_PATH / ".env.test")
+        .with_env("TEST_MODE", "true")
+        .with_env("GRPC_SERVER_MODE", "false")
+        .with_env("GRPC_CLIENT_MODE", "false")
+        .with_env("REST_SERVER_HOST", "0.0.0.0")  # noqa: S104
+        .with_env("REST_SERVER_PORT", "8001")
+        .with_env("BOT_REST_BASE_URL", "http://127.0.0.1:8000/")
+        .with_env("BOT_GRPC_ENDPOINT", "127.0.0.2:50050")
+        .with_env("GITHUB_TOKEN", "secret")
+        .with_env("STACKOVERFLOW_TOKEN", "secret")
     )
 
     container.start()

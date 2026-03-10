@@ -18,7 +18,7 @@ class BaseConfig(BaseSettings):
 class AppConfig(BaseConfig):
     """Класс с конфигурацией для приложения."""
 
-    test_mode: bool = Field(default=False)
+    test_mode: bool = Field(default=True)
     grpc_server_mode: bool = Field(default=False)
     grpc_client_mode: bool = Field(default=False)
 

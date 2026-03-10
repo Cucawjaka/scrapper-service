@@ -11,7 +11,6 @@ from application.interfaces.clients.bot import IBotClient
 from application.interfaces.clients.github_client import IGitHubClient
 from application.interfaces.clients.stackoverflow_client import IStackoverflowClient
 from di.container import create_container
-from infrastructure.clients.bot.rest import RestBotClient
 from infrastructure.repositories.in_memory_storage import (
     chat_to_links,
     chats,
@@ -34,7 +33,7 @@ def test_clients_provider(mocker: MockerFixture) -> Provider:
     )
 
     stackoverflow_client_mock = mocker.AsyncMock(spec=IStackoverflowClient)
-    bot_client_mock = mocker.AsyncMock(spec=RestBotClient)
+    bot_client_mock = mocker.AsyncMock(spec=IBotClient)
 
     provider.provide(lambda: github_client_mock, provides=IGitHubClient)
     provider.provide(lambda: stackoverflow_client_mock, provides=IStackoverflowClient)
@@ -55,7 +54,7 @@ def client(
     link_to_chats.clear()
     poll_state.clear()
 
-    container = create_container(extra_providers=(test_clients_provider,))
+    container = create_container(clients_provider=test_clients_provider)
     polling_runner = mocker.AsyncMock()
     app = create_app(polling_runner, container, test_mode=True)
 
