@@ -7,9 +7,10 @@ from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
 
 from application.dto.notification import LinkPollResultDTO
+from application.interfaces.clients.bot import IBotClient
+from application.interfaces.clients.github_client import IGitHubClient
+from application.interfaces.clients.stackoverflow_client import IStackoverflowClient
 from di.container import create_container
-from infrastructure.clients.api.github import GitHubAPIClient
-from infrastructure.clients.api.stackoverflow import StackoverflowAPIClient
 from infrastructure.clients.bot.rest import RestBotClient
 from infrastructure.repositories.in_memory_storage import (
     chat_to_links,
@@ -26,18 +27,18 @@ def test_clients_provider(mocker: MockerFixture) -> Provider:
     """Создает провайдер с замокаными http клиентами."""
     provider = Provider(scope=Scope.APP)
 
-    github_client_mock = mocker.AsyncMock(spec=GitHubAPIClient)
+    github_client_mock = mocker.AsyncMock(spec=IGitHubClient)
     github_client_mock.get.side_effect = lambda link: LinkPollResultDTO(
         link=link,
         last_updated_at=datetime.now(tz=UTC),
     )
 
-    stackoverflow_client_mock = mocker.AsyncMock(spec=StackoverflowAPIClient)
+    stackoverflow_client_mock = mocker.AsyncMock(spec=IStackoverflowClient)
     bot_client_mock = mocker.AsyncMock(spec=RestBotClient)
 
-    provider.provide(lambda: github_client_mock, provides=GitHubAPIClient)
-    provider.provide(lambda: stackoverflow_client_mock, provides=StackoverflowAPIClient)
-    provider.provide(lambda: bot_client_mock, provides=RestBotClient)
+    provider.provide(lambda: github_client_mock, provides=IGitHubClient)
+    provider.provide(lambda: stackoverflow_client_mock, provides=IStackoverflowClient)
+    provider.provide(lambda: bot_client_mock, provides=IBotClient)
 
     return provider
 
