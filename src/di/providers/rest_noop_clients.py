@@ -1,4 +1,3 @@
-import asyncio
 from collections.abc import AsyncGenerator
 from typing import NewType
 
@@ -13,12 +12,7 @@ from infrastructure.clients.api.github_noop import GitHubNoopClient
 from infrastructure.clients.api.stackoverflow_noop import StackoverflowNoopClient
 from infrastructure.clients.bot.rest import RestBotClient
 
-GitHubSemaphore = NewType("GitHubSemaphore", asyncio.Semaphore)
-StackOverflowSemaphore = NewType("StackOverflowSemaphore", asyncio.Semaphore)
-
 BotHttpxClient = NewType("BotHttpxClient", httpx.AsyncClient)
-GitHubHttpxClient = NewType("GitHubHttpxClient", httpx.AsyncClient)
-StackOverflowHttpxClient = NewType("StackOverflowHttpxClient", httpx.AsyncClient)
 
 
 class RestNoopClientsProvider(Provider):
