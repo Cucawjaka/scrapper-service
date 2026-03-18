@@ -5,7 +5,7 @@ from pytest_mock import AsyncMockType, MockerFixture
 
 from application.dto.notification import LinkPollResultDTO
 from application.dto.request_context import RequestContextDTO
-from application.use_cases.link_poll import BATCH_SIZE, LinkPollUseCase
+from application.use_cases.link_poll import LinkPollUseCase
 from domain.links.github import GitHubLink
 
 
@@ -38,7 +38,7 @@ async def test_execute(
 
     mock_link_repository.get_links_to_poll.assert_any_await(
         current_time=current_time,
-        batch_size=BATCH_SIZE,
+        batch_size=10,
     )
     mock_polling_service.fetch_updates.assert_awaited_once_with(links_to_poll)
     mock_link_repository.update_poll_states.assert_awaited_once_with(

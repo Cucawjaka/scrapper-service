@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -21,6 +21,7 @@ class AppConfig(BaseConfig):
     test_mode: bool = Field(default=True)
     grpc_server_mode: bool = Field(default=False)
     grpc_client_mode: bool = Field(default=False)
+    access_type: Literal["ORM", "SQL"]
 
 
 class RestServerConfig(BaseConfig):
@@ -44,3 +45,27 @@ class HTTPClientsConfig(BaseConfig):
 
     github_token: SecretStr = Field(default=...)
     stackoverflow_token: SecretStr = Field(default=...)
+
+
+class DatabaseConfig(BaseConfig):
+    """Класс с конфигурацией подключения к бд."""
+
+    db_host: str = Field(default=...)
+    db_port: int = Field(default=...)
+    db_name: str = Field(default=...)
+    db_user: str = Field(default=...)
+    db_password: SecretStr = Field(default=...)
+
+    @property
+    def db_url(self) -> str:
+        """Формирует ссылку для подключения к бд."""
+        return (
+            f"postgresql+asyncpg://{self.db_user}:{self.db_password.get_secret_value()}@"
+            f"{self.db_host}:{self.db_port}/{self.db_name}"
+        )
+
+
+class PollingConfig(BaseConfig):
+    """Класс с конфигурацией для сервиса, который будет опрашивать ссылки."""
+
+    batch_size: int = Field(default=...)

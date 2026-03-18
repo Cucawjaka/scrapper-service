@@ -7,8 +7,6 @@ from application.interfaces.repositories.link import ILinkRepository
 from application.services.notification import NotificationService
 from application.services.polling import PollingService
 
-BATCH_SIZE = 200
-
 logger = structlog.getLogger(__name__)
 
 
@@ -17,10 +15,12 @@ class LinkPollUseCase:
 
     def __init__(
         self,
+        batch_size: int,
         link_repository: ILinkRepository,
         polling_service: PollingService,
         notification_service: NotificationService,
     ) -> None:
+        self._batch_size = batch_size
         self._link_repository = link_repository
         self._polling_service = polling_service
         self._notification_service = notification_service
@@ -34,7 +34,7 @@ class LinkPollUseCase:
 
         """
         while links_to_poll := await self._link_repository.get_links_to_poll(
-            current_time=current_time, batch_size=BATCH_SIZE
+            current_time=current_time, batch_size=self._batch_size
         ):
             polled_links, errors = await self._polling_service.fetch_updates(
                 links_to_poll

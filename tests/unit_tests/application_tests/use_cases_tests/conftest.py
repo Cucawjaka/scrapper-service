@@ -100,6 +100,7 @@ def link_poll_use_case(
 ) -> LinkPollUseCase:
     """Создает экземпляр LinkPollUseCase."""
     return LinkPollUseCase(
+        batch_size=10,
         link_repository=mock_link_repository,
         polling_service=mock_polling_service,
         notification_service=mock_notification_service,

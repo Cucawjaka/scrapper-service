@@ -1,7 +1,13 @@
 import structlog
 from dishka import Provider, Scope, provide
 
-from config import GRPCServerCongig, HTTPClientsConfig, RestServerConfig
+from config import (
+    DatabaseConfig,
+    GRPCServerCongig,
+    HTTPClientsConfig,
+    PollingConfig,
+    RestServerConfig,
+)
 
 logger = structlog.getLogger(__name__)
 
@@ -49,6 +55,36 @@ class ConfigProvider(Provider):
         """
         try:
             config = HTTPClientsConfig()
+        except Exception as e:
+            logger.exception("Ошибка при загрузке конфигурации", error=str(e))
+            raise
+        return config
+
+    @provide(scope=Scope.APP)
+    def database_config(self) -> DatabaseConfig:
+        """Создает и возвращает экземпляр конфигурации подключения к бд.
+
+        Returns
+            DatabaseConfig: объект с настройками клиентов.
+
+        """
+        try:
+            config = DatabaseConfig()
+        except Exception as e:
+            logger.exception("Ошибка при загрузке конфигурации", error=str(e))
+            raise
+        return config
+
+    @provide(scope=Scope.APP)
+    def polling_config(self) -> PollingConfig:
+        """Создает и возвращает экземпляр конфигурации опроса ссылок.
+
+        Returns
+            PollingConfig: объект с настройками опроса ссылок.
+
+        """
+        try:
+            config = PollingConfig()
         except Exception as e:
             logger.exception("Ошибка при загрузке конфигурации", error=str(e))
             raise

@@ -10,6 +10,7 @@ from application.use_cases.link_poll import LinkPollUseCase
 from application.use_cases.list_links import ListLinksUseCase
 from application.use_cases.track_link import TrackLinkUseCase
 from application.use_cases.untrack_link import UntrackLinkUseCase
+from config import PollingConfig
 
 
 class UseCasesProvider(Provider):
@@ -110,12 +111,14 @@ class UseCasesProvider(Provider):
     @provide(scope=Scope.REQUEST)
     def link_poll_use_case(
         self,
+        config: PollingConfig,
         link_repository: ILinkRepository,
         polling_service: PollingService,
         notification_service: NotificationService,
     ) -> LinkPollUseCase:
         """Фабрика для создания экземпляра LinkPollUseCase."""
         return LinkPollUseCase(
+            batch_size=config.batch_size,
             link_repository=link_repository,
             polling_service=polling_service,
             notification_service=notification_service,
