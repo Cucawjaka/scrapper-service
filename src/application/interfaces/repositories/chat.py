@@ -31,8 +31,10 @@ class IChatRepository(Protocol):
 
         """
 
-    async def is_exists(self, chat_id: int) -> bool:
-        """Проверяет, существует ли чат.
+    async def ensure_exists(self, chat_id: int) -> bool:
+        """Проверяет существование чата в текущей транзакции.
+
+        Если чат есть гарантирует его существование в текущей транзакции.
 
         Args:
             chat_id (int): id чата в телеграм
@@ -50,10 +52,11 @@ class IChatRepository(Protocol):
             link_url (str): URL ссылки
 
         Returns:
-            list[ChatDTO]: список чатов, связанных с ссылкой
+            list[int]: список чатов, связанных с ссылкой
 
         Raises:
             LinkDoesNotExistError: при попытке получения чатов по несуществующей ссылке
+            IntegrationError: при ошибках интеграции с внешними сервисами
 
         """
         ...

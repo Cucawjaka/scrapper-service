@@ -1,19 +1,21 @@
 from datetime import datetime
 from typing import Protocol
 
-from application.dto.link import LinkDTO, LinkToDeleteDTO
-from application.dto.notification import LinkPollResultDTO
+from application.dto.link import LinkDTO, LinkPollStateDTO, LinkToDeleteDTO
 from domain.links.abstract import AbstractLink
 
 
 class ILinkRepository(Protocol):
     """Интерфейс репозитория для работы со ссылками."""
 
-    async def add(self, link: LinkDTO) -> None:
+    async def add(self, link: LinkDTO, poll_state: LinkPollStateDTO) -> None:
         """Сохраняет ссылку.
+
+        Необходимо вызывать метод внутри UoW.
 
         Args:
             link (LinkDTO): ссылка для сохранения
+            poll_state: LinkPollStateDTO: состояние опроса ссылки
 
         Raises:
             LinkIsAlreadyTrackedError: при попытке повторного отслеживания ссылки
@@ -40,8 +42,6 @@ class ILinkRepository(Protocol):
     async def untrack(self, link: LinkToDeleteDTO) -> LinkDTO:
         """Удаляет связь ссылки с конкретным чатом.
 
-        Метод асинхронный для соответствия интерфейсу ILinkRepository
-
         Args:
             link (LinkToDeleteDTO): DTO с информацией об удаляемой ссылке
 
@@ -50,49 +50,43 @@ class ILinkRepository(Protocol):
 
         Raises:
             LinkDoesNotExistError: при попытке удаления несуществующей ссылки
+            IntegrationError: при ошибках интеграции с внешними сервисами
 
         """
         ...
 
-    async def update_poll_states(
-        self, links: list[LinkPollResultDTO], current_time: datetime
-    ) -> list[LinkPollResultDTO]:
+    async def update_poll_states(self, links: list[LinkPollStateDTO]) -> None:
         """Обновляет информацию о последнем опросе ссылкок.
 
         Args:
             links (list[LinkPollResultDTO]): массив DTO с информацией о ссылке и времени
             последнего опроса
-            current_time (datetime): текущее время для сравнения
 
         Returns:
             list[LinkPollResultDTO]: список ссылок, по которым было получено обновление
 
+        Raises:
+            IntegrationError: при ошибках интеграции с внешними сервисами
+
         """
         ...
 
-    async def update_faiiled_poll_states(
-        self, errors: dict[str, BaseException], current_time: datetime
-    ) -> None:
-        """Обновляет информацию о последнем опросе ссылкок, по которым произошла ошибка.
-
-        Args:
-            errors (dict[str, BaseException]): словарь с URL ссылок и возникшими
-                ошибками
-            current_time (datetime): текущее время для сравнения
-
-        """
-
     async def get_links_to_poll(
         self, current_time: datetime, batch_size: int
-    ) -> list[AbstractLink]:
+    ) -> dict[AbstractLink, LinkPollStateDTO]:
         """Получает список ссылок, которые необходимо опросить.
 
+        Необходимо вызывать метод внутри UoW.
+
         Args:
-            current_time (datetime): текущее время для сравнения с next_check_at
+            current_time (datetime): текущее время
             batch_size (int): количество ссылок для получения за один запрос
 
         Returns:
-            list[AbstractLink]: список ссылок, которые необходимо опросить
+            list[LinkPollStateDTO]: список ссылок, которые необходимо опросить
+
+        Raises:
+            IntegrationError: при ошибках интеграции с внешними сервисами
 
         """
         ...
