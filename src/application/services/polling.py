@@ -36,15 +36,15 @@ class PollingService:
 
     async def fetch_updates(
         self, links: list[AbstractLink]
-    ) -> tuple[list[LinkPollResultDTO], dict[str, BaseException]]:
+    ) -> tuple[list[LinkPollResultDTO], dict[AbstractLink, BaseException]]:
         """Опрашивает апи для получения информации о последнем обновлении ссылки.
 
         Args:
             links (list[AbstractLink]): массив ссылок для опроса
 
         Returns:
-            tuple[list[LinkPollResultDTO], dict[str, BaseException]]: кортеж из списка
-                уведомлений и словаря ошибок
+            tuple[list[LinkPollResultDTO], dict[AbstractLink, BaseException]]: кортеж
+                из списка уведомлений и словаря ошибок
 
         """
         github_links = [link for link in links if isinstance(link, GitHubLink)]
@@ -60,7 +60,7 @@ class PollingService:
             stackoverflow_errors,
         ) = await self._stackoverflow_client.get_many(stackoverflow_links)
 
-        errors: dict[str, BaseException] = {}
+        errors: dict[AbstractLink, BaseException] = {}
         errors.update(github_errors)
         errors.update(stackoverflow_errors)
 

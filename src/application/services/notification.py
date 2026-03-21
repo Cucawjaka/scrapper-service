@@ -52,7 +52,7 @@ class NotificationService:
         tasks: list[Coroutine[Any, Any, None]] = [
             self._bot_client.send_link_update(
                 notify_dto=LinkNotifyDTO(
-                    link_id=link.id,
+                    link_id=str(link.id),
                     url=link.url,
                     tg_chat_ids=tg_chat_ids,
                 ),
