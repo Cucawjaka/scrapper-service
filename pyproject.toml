@@ -15,7 +15,9 @@ structlog = "^25.5.0"
 pydantic-settings = "^2.13.1"
 dishka = "^1.8.0"
 grpcio = "^1.78.0"
-testcontainers = "^4.14.1"
+asyncpg = "^0.31.0"
+sqlalchemy = {extras = ["asyncio"], version = "^2.0.48"}
+alembic = "^1.18.4"
 
 
 [tool.poetry.group.dev.dependencies]
@@ -30,6 +32,7 @@ pytest-repeat = "*"
 pytest-asyncio = "*"
 mypy = ">=1.19.1,<2.0.0"
 grpcio-tools = ">=1.78.0,<2.0.0"
+testcontainers = "^4.14.1"
 
 [tool.ruff]
 line-length = 88
@@ -93,6 +96,7 @@ filterwarnings = [
 ]
 markers = [
     "e2e: end-to-end tests against dockerized service",
+    "db_test: test database operations in testcontainer"
 ]
 
 [tool.mypy]
@@ -117,6 +121,14 @@ module = [
   "google.protobuf.*",
 ]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = [
+  "asyncpg",
+  "asyncpg.*",
+]
+ignore_missing_imports = true
+disable_error_code = ["import-untyped"]
 
 [[tool.mypy.overrides]]
 module = [
