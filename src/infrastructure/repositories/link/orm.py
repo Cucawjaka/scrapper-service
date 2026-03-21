@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 
-from asyncpg import UniqueViolationError
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import or_, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -41,34 +41,45 @@ class LinkORMRepository:
 
         """
         try:
-            stmt = select(LinkModel).where(LinkModel.url == link.link.url)
-            result = await self._session.execute(stmt)
+            select_stmt = (
+                select(LinkModel)
+                .where(LinkModel.url == link.link.url)
+                .with_for_update()
+            )
+            result = await self._session.execute(select_stmt)
             link_model = result.scalar_one_or_none()
 
             if link_model is None:
-                link_model = LinkModel(
-                    id=link.link.id,
-                    url=link.link.url,
-                    next_poll_at=poll_state.next_poll_at,
+                insert_stmt = (
+                    insert(LinkModel)
+                    .values(
+                        id=link.link.id,
+                        url=link.link.url,
+                        next_poll_at=poll_state.next_poll_at,
+                    )
+                    .on_conflict_do_nothing()
                 )
-                self._session.add(link_model)
-                await self._session.flush()
+                await self._session.execute(insert_stmt)
 
             try:
                 subscription_model = SubscriptionModel(
                     chat_id=link.chat_id,
                     link_url=link.link.url,
-                    link=link_model,
                 )
                 self._session.add(subscription_model)
                 await self._session.flush()
             except IntegrityError as e:
-                if isinstance(e.orig, UniqueViolationError):
+                sqlstate = getattr(e.orig, "sqlstate", None) or getattr(
+                    e.orig, "pgcode", None
+                )
+
+                if sqlstate == "23505":
                     msg = (
                         f"Ссылка {link.link.url} уже отслеживается для "
                         f"чата {link.chat_id}"
                     )
                     raise LinkIsAlreadyTrackedError(msg=msg) from e
+
                 msg = f"Ошибка при работе с базой данных {e}"
                 raise IntegrationError(msg=msg) from e
 
@@ -149,18 +160,6 @@ class LinkORMRepository:
 
             await self._session.delete(subscription)
             await self._session.flush()
-
-            count_stmt = (
-                select(func.count())
-                .select_from(SubscriptionModel)
-                .where(SubscriptionModel.link_url == link.url)
-            )
-            count_result = await self._session.execute(count_stmt)
-            subscriptions_count = count_result.scalar_one()
-
-            if subscriptions_count == 0:
-                delete_stmt = delete(LinkModel).where(LinkModel.url == link.url)
-                await self._session.execute(delete_stmt)
 
             return LinkDTO(
                 link=self._link_factory.create(

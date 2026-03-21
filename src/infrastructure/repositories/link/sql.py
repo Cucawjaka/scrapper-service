@@ -39,7 +39,7 @@ class LinkSQLRepository:
         """
         try:
             row: asyncpg.Record | None = await self._connection.fetchrow(
-                "SELECT * FROM links WHERE url = $1", link.link.url
+                "SELECT * FROM links WHERE url = $1 FOR UPDATE", link.link.url
             )
             if row is None:
                 await self._connection.execute(
@@ -47,6 +47,7 @@ class LinkSQLRepository:
                         INSERT INTO links(id, url, next_poll_at, polls_without_update,
                             processing_lease_until)
                         VALUES ($1, $2, $3, $4, $5)
+                        ON CONFLICT DO NOTHING
                     """,
                     link.link.id,
                     link.link.url,
@@ -183,21 +184,6 @@ class LinkSQLRepository:
                 subscription_rows[0]["id"],
             )
 
-            subscriptions_count: int | None = await self._connection.fetchval(
-                """
-                    SELECT COUNT(*) AS subscriptions_count
-                    FROM subscriptions
-                    WHERE link_url = $1
-                """,
-                link.url,
-            )
-
-            if subscriptions_count == 0:
-                await self._connection.execute(
-                    "DELETE FROM links WHERE url = $1",
-                    link.url,
-                )
-
             tags: set[str] = set()
             for row in subscription_rows:
                 if row["tag_name"] is not None:
@@ -247,7 +233,8 @@ class LinkSQLRepository:
             )
             base = i * 6
             values_parts.append(
-                f"(${base+1}, ${base+2}, ${base+3}, ${base+4}, ${base+5}, ${base+6})"
+                f"(${base+1}::uuid, ${base+2}::timestamptz, ${base+3}::timestamptz, "
+                f"${base+4}::timestamptz, ${base+5}::int, ${base+6}::timestamptz)"
             )
             params.extend(row)
 
