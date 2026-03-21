@@ -1,5 +1,6 @@
+from datetime import timedelta
 from pathlib import Path
-from typing import ClassVar, Literal
+from typing import Any, ClassVar, Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -21,7 +22,7 @@ class AppConfig(BaseConfig):
     test_mode: bool = Field(default=True)
     grpc_server_mode: bool = Field(default=False)
     grpc_client_mode: bool = Field(default=False)
-    access_type: Literal["ORM", "SQL"]
+    access_type: Literal["ORM", "SQL", "IN_MEMORY"] = Field(default=...)
 
 
 class RestServerConfig(BaseConfig):
@@ -57,10 +58,18 @@ class DatabaseConfig(BaseConfig):
     db_password: SecretStr = Field(default=...)
 
     @property
-    def db_url(self) -> str:
-        """Формирует ссылку для подключения к бд."""
+    def sqlalchemy_url(self) -> str:
+        """Формирует ссылку для подключения к бд через sqlalchemy."""
         return (
             f"postgresql+asyncpg://{self.db_user}:{self.db_password.get_secret_value()}@"
+            f"{self.db_host}:{self.db_port}/{self.db_name}"
+        )
+
+    @property
+    def asyncpg_url(self) -> str:
+        """Формирует ссылку для подключения к бд через драйвер asyncpg."""
+        return (
+            f"postgresql://{self.db_user}:{self.db_password.get_secret_value()}@"
             f"{self.db_host}:{self.db_port}/{self.db_name}"
         )
 
@@ -69,3 +78,12 @@ class PollingConfig(BaseConfig):
     """Класс с конфигурацией для сервиса, который будет опрашивать ссылки."""
 
     batch_size: int = Field(default=...)
+    lease_time: timedelta = Field(default=timedelta())
+    github_parallel_requests_limit: int = Field(default=10)
+    stackoverflow_parallel_requests_limit: int = Field(default=10)
+    base_poll_interval: timedelta = Field(default=timedelta(minutes=10))
+    max_poll_interval: timedelta = Field(default=timedelta(hours=1))
+
+    def model_post_init(self, __context: Any) -> None:  # noqa: ANN401
+        """Рассчитывает время блокировки строк для одного воркера."""
+        self.lease_time: timedelta = timedelta(seconds=self.batch_size * 2)
