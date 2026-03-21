@@ -55,5 +55,5 @@ volumes:
 
 networks:
   backend:
-    external: true
+    # external: true # необходима для общения с ботом через композ
   scrapper:
