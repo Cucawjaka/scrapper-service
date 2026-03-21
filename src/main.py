@@ -5,8 +5,6 @@ import uvicorn
 
 from config import AppConfig, RestServerConfig
 from di.container import create_container
-from di.providers.grpc_clients import GRPCClientsProvider
-from di.providers.rest_noop_clients import RestNoopClientsProvider
 from infrastructure.poller_runner import PollerRunner
 from infrastructure.rest_server.bootstrap import create_app
 from logger_config import configure_logging
@@ -29,16 +27,8 @@ def main() -> None:
         logger.exception("Ошибка при загрузке конфигурации", error=str(e))
         return
 
-    if app_config.test_mode:
-        container = create_container(
-            clients_provider=(RestNoopClientsProvider()),
-        )
-    elif app_config.grpc_client_mode:
-        container = create_container(
-            clients_provider=(GRPCClientsProvider()),
-        )
     else:
-        container = create_container()
+        container = create_container(app_config=app_config)
 
     app: FastAPI = create_app(
         polling_runner=polling_runner,
