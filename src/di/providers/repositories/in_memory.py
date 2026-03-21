@@ -4,6 +4,7 @@ from dishka import Provider, Scope, provide
 
 from application.interfaces.repositories.chat import IChatRepository
 from application.interfaces.repositories.link import ILinkRepository
+from application.interfaces.repositories.tag import ITagRepository
 from application.interfaces.uow import IUnitOfWork
 from infrastructure.repositories.chat.in_memory import ChatInMemoryRepository
 from infrastructure.repositories.link.in_memory import LinkInMemoryRepository
@@ -45,7 +46,7 @@ class RepositoriesProvider(Provider):
         return LinkInMemoryRepository()
 
     @provide(scope=Scope.REQUEST)
-    def tag_in_memory_repository(self) -> ILinkRepository:
+    def tag_in_memory_repository(self) -> ITagRepository:
         """Фабрика для создания экземпляра TagInMemoryRepository.
 
         Returns
