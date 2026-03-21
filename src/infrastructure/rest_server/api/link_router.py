@@ -60,7 +60,7 @@ async def get_tracked_links(
     return ListLinksResponse(
         links=[
             LinkResponse(
-                id=link.link.id,
+                id=str(link.link.id),
                 url=HttpUrl(link.link.url),
                 tags=link.tags,
                 filters=link.filters,
@@ -121,7 +121,7 @@ async def track_link(
     await use_case.execute(link=link)
 
     return LinkResponse(
-        id=link.link.id, url=body.link, tags=body.tags, filters=body.filters
+        id=str(link.link.id), url=body.link, tags=body.tags, filters=body.filters
     )
 
 
@@ -171,7 +171,7 @@ async def untrack_link(
     )
 
     return LinkResponse(
-        id=deleted_link.link.id,
+        id=str(deleted_link.link.id),
         url=body.link,
         tags=deleted_link.tags,
         filters=deleted_link.filters,

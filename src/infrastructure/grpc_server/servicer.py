@@ -184,7 +184,7 @@ class ScrapperServiceServicer(pb2_grpc.ScrapperServiceServicer):
             return pb2.ListLinksResponse(
                 links=[
                     pb2.LinkResponse(
-                        id=link.link.id,
+                        id=str(link.link.id),
                         url=link.link.url,
                         tags=link.tags,
                         filters=link.filters,
@@ -249,7 +249,7 @@ class ScrapperServiceServicer(pb2_grpc.ScrapperServiceServicer):
             await use_case.execute(link=link)
 
             return pb2.LinkResponse(
-                id=link.link.id,
+                id=str(link.link.id),
                 url=request.link,
                 tags=request.tags,
                 filters=request.filters,
@@ -353,7 +353,7 @@ class ScrapperServiceServicer(pb2_grpc.ScrapperServiceServicer):
             )
 
             return pb2.LinkResponse(
-                id=deleted_link.link.id,
+                id=str(deleted_link.link.id),
                 url=request.link,
                 tags=deleted_link.tags,
                 filters=deleted_link.filters,
