@@ -1,7 +1,10 @@
 from dishka import Provider, Scope, provide
 
+from application.factories.poll_state_factory import LinkPollStateFactory
 from application.interfaces.repositories.chat import IChatRepository
 from application.interfaces.repositories.link import ILinkRepository
+from application.interfaces.repositories.tag import ITagRepository
+from application.interfaces.uow import IUnitOfWork
 from application.services.notification import NotificationService
 from application.services.polling import PollingService
 from application.use_cases.chat_delete import ChatDeleteUseCase
@@ -18,39 +21,46 @@ class UseCasesProvider(Provider):
 
     @provide(scope=Scope.REQUEST)
     def link_untrack_use_case(
-        self, link_repository: ILinkRepository, chat_repository: IChatRepository
+        self,
+        link_repository: ILinkRepository,
+        chat_repository: IChatRepository,
+        uow: IUnitOfWork,
     ) -> UntrackLinkUseCase:
         """Фабрика для создания экземпляра UntrackLinkUseCase.
 
         Args:
             link_repository (ILinkRepository): репозиторий для работы со ссылками.
             chat_repository (ICahtRepository): репозиторий для работы с чатами.
+            uow (IUnitOfWork): реализация паттерна UnitOfWork.
 
         Returns:
             UntrackLinkUseCase: экземпляр UntrackLinkUseCase.
 
         """
         return UntrackLinkUseCase(
-            link_repository=link_repository, chat_repository=chat_repository
+            link_repository=link_repository, chat_repository=chat_repository, uow=uow
         )
 
     @provide(scope=Scope.REQUEST)
     def list_link_use_case(
-        self, link_repository: ILinkRepository, chat_repository: IChatRepository
+        self,
+        link_repository: ILinkRepository,
+        chat_repository: IChatRepository,
+        uow: IUnitOfWork,
     ) -> ListLinksUseCase:
         """Фабрика для создания экземпляра ListLinksUseCase.
 
         Args:
             link_repository (ILinkRepository): репозиторий для работы со ссылками.
             chat_repository (ICahtRepository): репозиторий для работы с чатами.
-
+            uow (IUnitOfWork): реализация паттерна UnitOfWork.
 
         Returns:
             ListLinksUseCase: экземпляр ListLinksUseCase.
 
         """
         return ListLinksUseCase(
-            link_repository=link_repository, chat_repository=chat_repository
+            link_repository=link_repository, chat_repository=chat_repository, uow=uow
         )
 
     @provide(scope=Scope.REQUEST)
@@ -58,15 +68,22 @@ class UseCasesProvider(Provider):
         self,
         link_repository: ILinkRepository,
         chat_repository: IChatRepository,
+        tag_repository: ITagRepository,
         polling_service: PollingService,
+        uow: IUnitOfWork,
+        poll_state_factory: LinkPollStateFactory,
     ) -> TrackLinkUseCase:
         """Фабрика для создания экземпляра TrackLinkUseCase.
 
         Args:
             link_repository (ILinkRepository): репозиторий для работы со ссылками.
             chat_repository (ICahtRepository): репозиторий для работы с чатами.
+            tag_repository (ITagRepository): репозиторий для работы с тегами.
             polling_service (PollingService): сервис для работы с апи для отслеживания
                 ссылок
+            uow (IUnitOfWork): реализация паттерна UnitOfWork.
+            poll_state_factory: (LinkPollStateFactory): фабрика для создания состояний
+                опроса.
 
         Returns:
             TrackLinkUseCase: экземпляр TrackLinkUseCase.
@@ -75,38 +92,43 @@ class UseCasesProvider(Provider):
         return TrackLinkUseCase(
             link_repository=link_repository,
             chat_repository=chat_repository,
+            tag_repository=tag_repository,
             polling_service=polling_service,
+            uow=uow,
+            link_poll_state_factory=poll_state_factory,
         )
 
     @provide(scope=Scope.REQUEST)
     def chat_delete_use_case(
-        self, chat_repository: IChatRepository
+        self, chat_repository: IChatRepository, uow: IUnitOfWork
     ) -> ChatDeleteUseCase:
         """Фабрика для создания экземпляра ChatDeleteUseCase.
 
         Args:
             chat_repository (IChatRepository): репозиторий для работы с чатами.
+            uow (IUnitOfWork): реализация паттерна UnitOfWork.
 
         Returns:
             ChatDeleteUseCase: экземпляр ChatDeleteUseCase.
 
         """
-        return ChatDeleteUseCase(chat_repository=chat_repository)
+        return ChatDeleteUseCase(chat_repository=chat_repository, uow=uow)
 
     @provide(scope=Scope.REQUEST)
     def chat_register_use_case(
-        self, chat_repository: IChatRepository
+        self, chat_repository: IChatRepository, uow: IUnitOfWork
     ) -> ChatRegisterUseCase:
         """Фабрика для создания экземпляра ChatRegisterUseCase.
 
         Args:
             chat_repository (ICahtRepository): репозиторий для работы с чатами.
+            uow (IUnitOfWork): реализация паттерна UnitOfWork.
 
         Returns:
             ChatRegisterUseCase: экземпляр ChatRegisterUseCase.
 
         """
-        return ChatRegisterUseCase(chat_repository=chat_repository)
+        return ChatRegisterUseCase(chat_repository=chat_repository, uow=uow)
 
     @provide(scope=Scope.REQUEST)
     def link_poll_use_case(
@@ -115,6 +137,8 @@ class UseCasesProvider(Provider):
         link_repository: ILinkRepository,
         polling_service: PollingService,
         notification_service: NotificationService,
+        uow: IUnitOfWork,
+        poll_state_factory: LinkPollStateFactory,
     ) -> LinkPollUseCase:
         """Фабрика для создания экземпляра LinkPollUseCase."""
         return LinkPollUseCase(
@@ -122,4 +146,6 @@ class UseCasesProvider(Provider):
             link_repository=link_repository,
             polling_service=polling_service,
             notification_service=notification_service,
+            uow=uow,
+            link_poll_state_factory=poll_state_factory,
         )

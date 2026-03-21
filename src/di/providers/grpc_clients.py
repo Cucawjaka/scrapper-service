@@ -8,15 +8,10 @@ from dishka import Provider, Scope, provide
 
 import infrastructure.grpc.protos.bot_service.bot_service_pb2_grpc as pb2_grpc
 from application.interfaces.clients.bot import IBotClient
-from config import HTTPClientsConfig
-from infrastructure.clients.api.github import (
-    GITHUB_API_URL,
-    GITHUB_PARALLEL_REQUESTS_LIMIT,
-    GitHubAPIClient,
-)
+from config import HTTPClientsConfig, PollingConfig
+from infrastructure.clients.api.github import GITHUB_API_URL, GitHubAPIClient
 from infrastructure.clients.api.stackoverflow import (
     STACKOVERFLOW_API_URL,
-    STACKOVERFLOW_PARALLEL_REQUESTS_LIMIT,
     StackoverflowAPIClient,
 )
 from infrastructure.clients.bot.grpc import GRPCBotClient
@@ -33,15 +28,15 @@ class GRPCClientsProvider(Provider):
     """Провайдер для разрешения зависимостей, связанных с клиентами."""
 
     @provide(scope=Scope.APP)
-    def github_semaphore(self) -> GitHubSemaphore:
+    def github_semaphore(self, config: PollingConfig) -> GitHubSemaphore:
         """Создает семафор для ограничения количества одновременных запросов к апи."""
-        semaphore = asyncio.Semaphore(GITHUB_PARALLEL_REQUESTS_LIMIT)
+        semaphore = asyncio.Semaphore(config.github_parallel_requests_limit)
         return GitHubSemaphore(semaphore)
 
     @provide(scope=Scope.APP)
-    def stackoverflow_semaphore(self) -> StackOverflowSemaphore:
+    def stackoverflow_semaphore(self, config: PollingConfig) -> StackOverflowSemaphore:
         """Создает семафор для ограничения количества одновременных запросов к апи."""
-        semaphore = asyncio.Semaphore(STACKOVERFLOW_PARALLEL_REQUESTS_LIMIT)
+        semaphore = asyncio.Semaphore(config.stackoverflow_parallel_requests_limit)
         return StackOverflowSemaphore(semaphore)
 
     @provide(scope=Scope.APP)
