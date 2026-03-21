@@ -1,5 +1,46 @@
 # Project Scrapper Service
 
+## Запуск проекта через docker compose
+
+### 1. Настройка переменных окружения
+
+Создайте файл `.env` в корне проекта и добавьте токены github и stackoverflow:
+
+```bash
+cp .env.example .env
+```
+
+```env
+GITHUB_TOKEN=github-token-here
+STACKOVERFLOW_TOKEN=stackoverflow-token-here
+```
+
+При желании можно установить 
+
+```txt
+TEST_MODE=true
+```
+
+и отключить поллинг
+
+### 2. Сборка приложения
+
+```bash
+docker compose build
+```
+
+### 3. Запуск бота
+
+```bash
+docker compose up -d
+```
+
+## Запуск тестов
+
+```bash
+make test
+```
+
 ## Запуск проекта нативно
 
 ### 1. Установка зависимостей
@@ -10,7 +51,7 @@ poetry install
 
 ### 2. Настройка переменных окружения
 
-Создайте файл `.env` в корне проекта и добавьте токены github.com и stackoverflow.com:
+Создайте файл `.env` в корне проекта и добавьте токены github и stackoverflow:
 
 ```bash
 cp .env.example .env
@@ -21,50 +62,17 @@ GITHUB_TOKEN=github-token-here
 STACKOVERFLOW_TOKEN=stackoverflow-token-here
 ```
 
-Переменная `TEST_MODE=false` отключает поллинг сайтов с ссылками а, переменная `GRPC_SERVER_MODE=true` запускает grpc сервер
+При желании можно установить 
 
-### 3. Запуск сервера
+```txt
+TEST_MODE=true
+```
+
+и отключить поллинг
+
+### 3. Запуск
 
 ```bash
 cd src
 poetry run python3 -m main
-```
-
-## Запуск проекта через Docker
-
-### 1. Установка зависимостей
-
-```bash
-poetry install
-```
-
-### 2. Настройка переменных окружения
-
-Создайте файл `.env` в корне проекта и добавьте токен Telegram-бота:
-
-```bash
-cp .env.example .env
-```
-
-```env
-GITHUB_TOKEN=github-token-here
-STACKOVERFLOW_TOKEN=stackoverflow-token-here
-```
-
-### 3. Сборка приложения
-
-```bash
-docker build -t t-academy:scrapper-service -f Dockerfile .
-```
-
-### 4. Запуск бота
-
-```bash
-docker run --rm --env-file .env t-academy:scrapper-service
-```
-
-## Запуск тестов
-
-```bash
-make test
 ```
