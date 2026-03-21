@@ -10,6 +10,7 @@ from application.dto.notification import LinkPollResultDTO
 from application.interfaces.clients.bot import IBotClient
 from application.interfaces.clients.github_client import IGitHubClient
 from application.interfaces.clients.stackoverflow_client import IStackoverflowClient
+from config import AppConfig
 from di.container import create_container
 from infrastructure.repositories.in_memory_storage import (
     chat_to_links,
@@ -54,7 +55,11 @@ def client(
     link_to_chats.clear()
     poll_state.clear()
 
-    container = create_container(clients_provider=test_clients_provider)
+    app_config = AppConfig(access_type="IN_MEMORY")
+
+    container = create_container(
+        app_config=app_config, clients_provider=test_clients_provider
+    )
     polling_runner = mocker.AsyncMock()
     app = create_app(polling_runner, container, test_mode=True)
 
