@@ -60,6 +60,8 @@ cp .env.example .env
 ```env
 GITHUB_TOKEN=github-token-here
 STACKOVERFLOW_TOKEN=stackoverflow-token-here
+
+ACCESS_MODE=IN_MEMORY
 ```
 
 При желании можно установить 
