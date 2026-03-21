@@ -5,6 +5,7 @@ from typing import Any, cast
 import httpx
 
 from application.dto.notification import LinkPollResultDTO
+from domain.links.abstract import AbstractLink
 from domain.links.stackoverflow import StackoverflowLink
 from errors.application import IntegrationError, LinkIsNotSupportedError
 
@@ -12,8 +13,6 @@ STACKOVERFLOW_API_URL = "https://api.stackexchange.com/2.3"
 
 LAST_UPDATED_FIELD_NAME = "last_activity_date"
 ITEMS_FIELD_NAME = "items"
-
-STACKOVERFLOW_PARALLEL_REQUESTS_LIMIT = 10
 
 
 class StackoverflowAPIClient:
@@ -111,15 +110,15 @@ class StackoverflowAPIClient:
 
     async def get_many(
         self, links: list[StackoverflowLink]
-    ) -> tuple[list[LinkPollResultDTO], dict[str, BaseException]]:
+    ) -> tuple[list[LinkPollResultDTO], dict[AbstractLink, BaseException]]:
         """Возвращает уведомления, связанные с несколькими ссылками.
 
         Args:
             links (list[StackoverflowLink]): список ссылок
 
         Returns:
-            tuple[list[LinkPollResultDTO], dict[str, BaseException]]: кортеж из списка
-                уведомлений и словаря ошибок
+            tuple[list[LinkPollResultDTO], dict[AbstractLink, BaseException]]: кортеж
+                из списка уведомлений и словаря ошибок
 
         """
         tasks = [self.get(link) for link in links]
@@ -128,11 +127,11 @@ class StackoverflowAPIClient:
             *tasks, return_exceptions=True
         )
 
-        errors: dict[str, BaseException] = {}
+        errors: dict[AbstractLink, BaseException] = {}
 
         for i in range(len(results)):
             if isinstance(results[i], BaseException):
-                errors[links[i].url] = cast(BaseException, results[i])
+                errors[links[i]] = cast(BaseException, results[i])
 
         return [
             result for result in results if not isinstance(result, BaseException)

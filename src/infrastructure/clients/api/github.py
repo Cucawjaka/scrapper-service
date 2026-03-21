@@ -5,6 +5,7 @@ from typing import Any, cast
 import httpx
 
 from application.dto.notification import LinkPollResultDTO
+from domain.links.abstract import AbstractLink
 from domain.links.github import GitHubLink
 from errors.application import (
     IntegrationError,
@@ -15,8 +16,6 @@ from errors.application import (
 GITHUB_API_URL = "https://api.github.com/repos"
 
 LAST_UPDATED_FIELD_NAME = "updated_at"
-
-GITHUB_PARALLEL_REQUESTS_LIMIT = 10
 
 
 class GitHubAPIClient:
@@ -75,15 +74,15 @@ class GitHubAPIClient:
 
     async def get_many(
         self, links: list[GitHubLink]
-    ) -> tuple[list[LinkPollResultDTO], dict[str, BaseException]]:
+    ) -> tuple[list[LinkPollResultDTO], dict[AbstractLink, BaseException]]:
         """Возвращает уведомления, связанные с несколькими ссылками.
 
         Args:
             links (list[GitHubLink]): список ссылок
 
         Returns:
-            tuple[list[LinkPollResultDTO], dict[str, BaseException]]: кортеж из списка
-                уведомлений и словаря ошибок
+            tuple[list[LinkPollResultDTO], dict[AbstractLink, BaseException]]: кортеж
+                из списка уведомлений и словаря ошибок
 
         Raises:
             LinkIsIncorrectError: при некорректной ссылке
@@ -97,11 +96,11 @@ class GitHubAPIClient:
             *tasks, return_exceptions=True
         )
 
-        errors: dict[str, BaseException] = {}
+        errors: dict[AbstractLink, BaseException] = {}
 
         for i in range(len(results)):
             if isinstance(results[i], BaseException):
-                errors[links[i].url] = cast(BaseException, results[i])
+                errors[links[i]] = cast(BaseException, results[i])
 
         return [
             result for result in results if not isinstance(result, BaseException)

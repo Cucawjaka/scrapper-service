@@ -1,6 +1,7 @@
 from typing import Protocol
 
 from application.dto.notification import LinkPollResultDTO
+from domain.links.abstract import AbstractLink
 from domain.links.stackoverflow import StackoverflowLink
 
 
@@ -28,15 +29,15 @@ class IStackoverflowClient(Protocol):
 
     async def get_many(
         self, links: list[StackoverflowLink]
-    ) -> tuple[list[LinkPollResultDTO], dict[str, BaseException]]:
+    ) -> tuple[list[LinkPollResultDTO], dict[AbstractLink, BaseException]]:
         """Возвращает уведомления, связанные с несколькими ссылками.
 
         Args:
             links (list[StackoverflowLink]): список ссылок
 
         Returns:
-            tuple[list[LinkPollResultDTO], dict[str, BaseException]]: кортеж из списка
-                уведомлений и словаря ошибок
+            tuple[list[LinkPollResultDTO], dict[AbstractLink, BaseException]]: кортеж
+                из списка уведомлений и словаря ошибок
 
         """
         ...

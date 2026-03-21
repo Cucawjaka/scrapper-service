@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 
 from application.dto.notification import LinkPollResultDTO
+from domain.links.abstract import AbstractLink
 from domain.links.stackoverflow import StackoverflowLink
 
 
@@ -16,7 +17,7 @@ class StackoverflowNoopClient:
 
     async def get_many(
         self, links: list[StackoverflowLink]
-    ) -> tuple[list[LinkPollResultDTO], dict[str, BaseException]]:
+    ) -> tuple[list[LinkPollResultDTO], dict[AbstractLink, BaseException]]:
         """Возвращает уведомления, связанные с несколькими ссылками."""
         return [
             LinkPollResultDTO(
