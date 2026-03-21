@@ -1,4 +1,5 @@
 from urllib.parse import urlparse
+from uuid import UUID
 
 from domain.links.abstract import AbstractLink
 from domain.links.github import GitHubLink
@@ -15,11 +16,12 @@ class LinkFactory:
             "stackoverflow.com": StackoverflowLink,
         }
 
-    def create(self, str_link: str) -> AbstractLink:
+    def create(self, str_link: str, id_: UUID | None = None) -> AbstractLink:
         """Создает класс ссылки.
 
         Args:
             str_link (str): ссылка в виде строки
+            id_ (UUID): идентификатор ссылки
 
         Raises:
             LinkIsNotSupportedError: при попытке создания неподдерживаемой ссылки
@@ -38,4 +40,4 @@ class LinkFactory:
             msg = f"Неподдерживаемый тип ссылки: {domain}"
             raise LinkIsNotSupportedError(msg)
 
-        return link_cls(url=str_link)
+        return link_cls(url=str_link, id_=id_)
