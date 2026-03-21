@@ -22,7 +22,7 @@ services:
       dockerfile: Dockerfile.migrations
     depends_on:
       database:
-        condition: service-healthy
+        condition: service_healthy
     environment:
       - DB_HOST=database
       - DB_PORT=${DB_PORT}
@@ -38,7 +38,7 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - 127.0.0.2:8001:8001 # to delete
+      - 127.0.0.2:8001:8001 # для локального доступа к сервису
     depends_on:
       migrations:
         condition: service_completed_successfully
