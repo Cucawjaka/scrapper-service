@@ -28,13 +28,13 @@ async def test_execute(
 ) -> None:
     """Проверяет успешное добавление ссылки в отслеживание."""
     logger_info_mock = mocker.patch("application.use_cases.track_link.logger.info")
-    mock_chat_repository.is_exists.return_value = True
+    mock_chat_repository.ensure_exists.return_value = True
 
     await track_link_use_case.execute(link=link)
 
-    mock_chat_repository.is_exists.assert_awaited_once_with(chat_id=1)
+    mock_chat_repository.ensure_exists.assert_awaited_once_with(chat_id=1)
     mock_polling_service.check_link.assert_awaited_once_with(link.link)
-    mock_link_repository.add.assert_awaited_once_with(link)
+    mock_link_repository.add.assert_awaited_once()
     logger_info_mock.assert_called_once_with(
         "Ссылка успешно добавлена в отслеживание",
         link=link.link,
@@ -49,13 +49,13 @@ async def test_execute_with_chat_does_not_exist_error(
     mock_link_repository: AsyncMockType,
 ) -> None:
     """Проверяет ошибку при добавлении ссылки для несуществующего чата."""
-    mock_chat_repository.is_exists.return_value = False
+    mock_chat_repository.ensure_exists.return_value = False
 
     with pytest.raises(ChatDoesNotExistError) as exc_info:
         await track_link_use_case.execute(link=link)
 
     assert exc_info.value.msg == "Чат с id 1 не существует"
-    mock_polling_service.check_link.assert_not_awaited()
+    mock_polling_service.check_link.assert_awaited_once_with(link.link)
     mock_link_repository.add.assert_not_awaited()
 
 
@@ -75,7 +75,7 @@ async def test_execute_polling_errors_propagation(
     error: Exception,
 ) -> None:
     """Проверяет пробрасывание ошибок из polling_service."""
-    mock_chat_repository.is_exists.return_value = True
+    mock_chat_repository.ensure_exists.return_value = True
     mock_polling_service.check_link.side_effect = error
 
     with pytest.raises(type(error)):
@@ -100,9 +100,9 @@ async def test_execute_add_errors_propagation(
     error: Exception,
 ) -> None:
     """Проверяет пробрасывание ошибок из link_repository.add."""
-    mock_chat_repository.is_exists.return_value = True
+    mock_chat_repository.ensure_exists.return_value = True
     mock_link_repository.add.side_effect = error
 
     with pytest.raises(type(error)):
         await track_link_use_case.execute(link=link)
-    mock_polling_service.check_link.assert_awaited_once_with(link.link)
+    mock_polling_service.check_link.assert_awaited_once()

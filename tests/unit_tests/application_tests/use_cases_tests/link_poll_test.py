@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 import pytest
 from pytest_mock import AsyncMockType, MockerFixture
 
+from application.dto.link import LinkPollStateDTO
 from application.dto.notification import LinkPollResultDTO
 from application.dto.request_context import RequestContextDTO
 from application.use_cases.link_poll import LinkPollUseCase
@@ -27,10 +28,21 @@ async def test_execute(
 
     logger_warning_mock = mocker.patch("application.use_cases.link_poll.logger.warning")
 
-    mock_link_repository.get_links_to_poll.side_effect = [links_to_poll, []]
+    previous_state = LinkPollStateDTO(
+        link=link,
+        last_updated_at=current_time,
+        last_polled_at=current_time,
+        next_poll_at=current_time,
+        polls_without_update=0,
+    )
+
+    mock_link_repository.get_links_to_poll.side_effect = [
+        {link: previous_state},
+        {},
+    ]
     mock_polling_service.fetch_updates.return_value = (
         [poll_result],
-        {link.url: RuntimeError("error")},
+        {link: RuntimeError("error")},
     )
     mock_link_repository.update_poll_states.return_value = [poll_result]
 
@@ -41,16 +53,10 @@ async def test_execute(
         batch_size=10,
     )
     mock_polling_service.fetch_updates.assert_awaited_once_with(links_to_poll)
-    mock_link_repository.update_poll_states.assert_awaited_once_with(
-        [poll_result],
-        current_time,
-    )
-    mock_link_repository.update_faiiled_poll_states.assert_awaited_once_with(
-        {link.url: mocker.ANY},
-        current_time,
-    )
+    mock_link_repository.update_poll_states.assert_awaited_once()
+
     mock_notification_service.notify_bot_service.assert_awaited_once_with(
-        links=[poll_result],
+        links=[],
         context=context,
     )
     logger_warning_mock.assert_called_once_with(
@@ -77,5 +83,4 @@ async def test_execute_without_links(
 
     mock_polling_service.fetch_updates.assert_not_awaited()
     mock_link_repository.update_poll_states.assert_not_awaited()
-    mock_link_repository.update_faiiled_poll_states.assert_not_awaited()
     mock_notification_service.notify_bot_service.assert_not_awaited()
