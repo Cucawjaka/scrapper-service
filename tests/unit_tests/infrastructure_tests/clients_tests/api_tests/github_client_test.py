@@ -115,5 +115,4 @@ async def test_get_many(
     results, errors = await github_client.get_many([link, link2])
 
     assert results == [success_result]
-    assert link2.url in errors
-    assert isinstance(errors[link2.url], IntegrationError)
+    assert isinstance(errors[link2], IntegrationError)
