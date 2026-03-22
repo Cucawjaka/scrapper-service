@@ -10,3 +10,4 @@ link_to_chats: dict[str, set[int]] = {}
 chat_and_link_to_tags: dict[tuple[int, str], set[str]] = {}
 
 poll_state: dict[str, LinkPollStateDTO] = {}
+registered_tags: set[str] = set()

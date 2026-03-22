@@ -3,11 +3,7 @@ import uuid
 import pytest
 from pytest_mock import MockerFixture
 
-from errors.application import (
-    ChatDoesNotExistError,
-    ChatIsAlreadyRegisterError,
-    LinkDoesNotExistError,
-)
+from errors.application import ChatDoesNotExistError, ChatIsAlreadyRegisterError
 from infrastructure.repositories.chat.in_memory import ChatInMemoryRepository
 from infrastructure.repositories.in_memory_storage import (
     chat_to_links,
@@ -73,12 +69,12 @@ async def test_delete_with_chat_does_not_exist_error(
 
 
 @pytest.mark.asyncio
-async def test_is_exists(chat_repository: ChatInMemoryRepository) -> None:
+async def test_ensure_exists(chat_repository: ChatInMemoryRepository) -> None:
     """Проверяет существование чата."""
     await chat_repository.add(chat_id=1)
 
-    assert await chat_repository.is_exists(chat_id=1)
-    assert not await chat_repository.is_exists(chat_id=2)
+    assert await chat_repository.ensure_exists(chat_id=1)
+    assert not await chat_repository.ensure_exists(chat_id=2)
 
 
 @pytest.mark.asyncio
@@ -97,14 +93,11 @@ async def test_get_all_by_link(chat_repository: ChatInMemoryRepository) -> None:
 
 
 @pytest.mark.asyncio
-async def test_get_all_by_link_with_link_does_not_exist_error(
+async def test_get_all_by_link_with_link_does_not_exist(
     chat_repository: ChatInMemoryRepository,
 ) -> None:
-    """Проверяет ошибку при получении чатов несуществующей ссылки."""
-    with pytest.raises(LinkDoesNotExistError) as exc_info:
-        await chat_repository.get_all_by_link("https://github.com/octocat/Hello-World")
-
-    assert (
-        exc_info.value.msg
-        == "Ссылка https://github.com/octocat/Hello-World не существует"
+    """Проверяет пустой список при отсутствии подписок по ссылке."""
+    result = await chat_repository.get_all_by_link(
+        "https://github.com/octocat/Hello-World"
     )
+    assert result == []
