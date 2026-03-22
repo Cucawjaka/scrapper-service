@@ -1,9 +1,12 @@
 import pytest
-from pytest_mock import AsyncMockType, MockerFixture
+from pytest_mock import AsyncMockType, MockerFixture, MockType
 
 from application.dto.request_context import RequestContextDTO
+from application.factories.poll_state_factory import LinkPollStateFactory
 from application.interfaces.repositories.chat import IChatRepository
 from application.interfaces.repositories.link import ILinkRepository
+from application.interfaces.repositories.tag import ITagRepository
+from application.interfaces.uow import IUnitOfWork
 from application.services.notification import NotificationService
 from application.services.polling import PollingService
 from application.use_cases.chat_delete import ChatDeleteUseCase
@@ -27,6 +30,12 @@ def mock_chat_repository(mocker: MockerFixture) -> AsyncMockType:
 
 
 @pytest.fixture
+def mock_tag_repository(mocker: MockerFixture) -> AsyncMockType:
+    """Создает мок интерфейса ITagRepository."""
+    return mocker.AsyncMock(spec=ITagRepository)
+
+
+@pytest.fixture
 def mock_polling_service(mocker: MockerFixture) -> AsyncMockType:
     """Создает мок сервиса PollingService."""
     return mocker.AsyncMock(spec=PollingService)
@@ -39,30 +48,53 @@ def mock_notification_service(mocker: MockerFixture) -> AsyncMockType:
 
 
 @pytest.fixture
+def mock_uow(mocker: MockerFixture) -> AsyncMockType:
+    """Создает мок интерфейса IUnitOfWork."""
+    uow = mocker.AsyncMock(spec=IUnitOfWork)
+
+    uow.__aenter__.return_value = uow
+    uow.__aexit__.return_value = None
+
+    return uow
+
+
+@pytest.fixture
+def link_poll_state_factory(mocker: MockerFixture) -> MockType:
+    """Создает фабрику состояний опроса ссылок с конфигурацией для тестов."""
+    factory = mocker.Mock(spec=LinkPollStateFactory)
+    factory.default_poll_state.return_value = None
+    factory.next_state.return_value = None
+
+    return factory
+
+
+@pytest.fixture
 def chat_register_use_case(
-    mock_chat_repository: AsyncMockType,
+    mock_chat_repository: AsyncMockType, mock_uow: AsyncMockType
 ) -> ChatRegisterUseCase:
     """Создает экземпляр ChatRegisterUseCase."""
-    return ChatRegisterUseCase(chat_repository=mock_chat_repository)
+    return ChatRegisterUseCase(chat_repository=mock_chat_repository, uow=mock_uow)
 
 
 @pytest.fixture
 def chat_delete_use_case(
-    mock_chat_repository: AsyncMockType,
+    mock_chat_repository: AsyncMockType, mock_uow: AsyncMockType
 ) -> ChatDeleteUseCase:
     """Создает экземпляр ChatDeleteUseCase."""
-    return ChatDeleteUseCase(chat_repository=mock_chat_repository)
+    return ChatDeleteUseCase(chat_repository=mock_chat_repository, uow=mock_uow)
 
 
 @pytest.fixture
 def list_links_use_case(
     mock_link_repository: AsyncMockType,
     mock_chat_repository: AsyncMockType,
+    mock_uow: AsyncMockType,
 ) -> ListLinksUseCase:
     """Создает экземпляр ListLinksUseCase."""
     return ListLinksUseCase(
         link_repository=mock_link_repository,
         chat_repository=mock_chat_repository,
+        uow=mock_uow,
     )
 
 
@@ -70,13 +102,19 @@ def list_links_use_case(
 def track_link_use_case(
     mock_link_repository: AsyncMockType,
     mock_chat_repository: AsyncMockType,
+    mock_tag_repository: AsyncMockType,
     mock_polling_service: AsyncMockType,
+    mock_uow: AsyncMockType,
+    link_poll_state_factory: MockType,
 ) -> TrackLinkUseCase:
     """Создает экземпляр TrackLinkUseCase."""
     return TrackLinkUseCase(
         link_repository=mock_link_repository,
         chat_repository=mock_chat_repository,
         polling_service=mock_polling_service,
+        uow=mock_uow,
+        link_poll_state_factory=link_poll_state_factory,
+        tag_repository=mock_tag_repository,
     )
 
 
@@ -84,11 +122,13 @@ def track_link_use_case(
 def untrack_link_use_case(
     mock_link_repository: AsyncMockType,
     mock_chat_repository: AsyncMockType,
+    mock_uow: AsyncMockType,
 ) -> UntrackLinkUseCase:
     """Создает экземпляр UntrackLinkUseCase."""
     return UntrackLinkUseCase(
         link_repository=mock_link_repository,
         chat_repository=mock_chat_repository,
+        uow=mock_uow,
     )
 
 
@@ -97,6 +137,8 @@ def link_poll_use_case(
     mock_link_repository: AsyncMockType,
     mock_polling_service: AsyncMockType,
     mock_notification_service: AsyncMockType,
+    mock_uow: AsyncMockType,
+    link_poll_state_factory: MockType,
 ) -> LinkPollUseCase:
     """Создает экземпляр LinkPollUseCase."""
     return LinkPollUseCase(
@@ -104,6 +146,8 @@ def link_poll_use_case(
         link_repository=mock_link_repository,
         polling_service=mock_polling_service,
         notification_service=mock_notification_service,
+        uow=mock_uow,
+        link_poll_state_factory=link_poll_state_factory,
     )
 
 

@@ -40,11 +40,13 @@ async def test_notify_bot_service(
     mock_chat_repository.get_all_by_link.assert_any_await(link2.url)
 
     mock_bot_client.send_link_update.assert_any_await(
-        notify_dto=LinkNotifyDTO(link_id=link1.id, url=link1.url, tg_chat_ids=[1, 2]),
+        notify_dto=LinkNotifyDTO(
+            link_id=str(link1.id), url=link1.url, tg_chat_ids=[1, 2]
+        ),
         context=context,
     )
     mock_bot_client.send_link_update.assert_any_await(
-        notify_dto=LinkNotifyDTO(link_id=link2.id, url=link2.url, tg_chat_ids=[3]),
+        notify_dto=LinkNotifyDTO(link_id=str(link2.id), url=link2.url, tg_chat_ids=[3]),
         context=context,
     )
 
@@ -82,7 +84,7 @@ async def test_notify_bot_service_with_link_does_not_exist_error(
     assert errors == {}
 
     mock_bot_client.send_link_update.assert_awaited_once_with(
-        notify_dto=LinkNotifyDTO(link_id=link1.id, url=link1.url, tg_chat_ids=[1]),
+        notify_dto=LinkNotifyDTO(link_id=str(link1.id), url=link1.url, tg_chat_ids=[1]),
         context=context,
     )
     logger_exception_mock.assert_called_once()
