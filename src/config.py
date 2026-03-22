@@ -77,7 +77,7 @@ class DatabaseConfig(BaseConfig):
 class PollingConfig(BaseConfig):
     """Класс с конфигурацией для сервиса, который будет опрашивать ссылки."""
 
-    batch_size: int = Field(default=...)
+    batch_size: int = Field(default=10)
     lease_time: timedelta = Field(default=timedelta())
     github_parallel_requests_limit: int = Field(default=10)
     stackoverflow_parallel_requests_limit: int = Field(default=10)
