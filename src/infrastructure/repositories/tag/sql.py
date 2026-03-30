@@ -73,8 +73,7 @@ class TagSQLRepository:
 
         """
         try:
-            async with self._connection.transaction():
-                await self._connection.execute("DELETE FROM tags WHERE name = $1", tag)
+            await self._connection.execute("DELETE FROM tags WHERE name = $1", tag)
         except asyncpg.PostgresError as e:
             msg = f"Ошибка при работе с базой данных {e}"
             raise IntegrationError(msg=msg) from e
@@ -91,10 +90,9 @@ class TagSQLRepository:
 
         """
         try:
-            async with self._connection.transaction():
-                await self._connection.execute(
-                    "UPDATE tags SET name = $1 WHERE name = $2", new_tag, old_tag
-                )
+            await self._connection.execute(
+                "UPDATE tags SET name = $1 WHERE name = $2", new_tag, old_tag
+            )
         except asyncpg.PostgresError as e:
             msg = f"Ошибка при работе с базой данных {e}"
             raise IntegrationError(msg=msg) from e

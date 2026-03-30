@@ -30,15 +30,14 @@ class ChatSQLRepository:
         storage_id = uuid.uuid4()
 
         try:
-            async with self._connection.transaction():
-                await self._connection.execute(
-                    """
+            await self._connection.execute(
+                """
                         INSERT INTO chats(id, chat_id)
                         VALUES ($1, $2)
                     """,
-                    storage_id,
-                    chat_id,
-                )
+                storage_id,
+                chat_id,
+            )
             return ChatDTO(id=str(storage_id), chat_id=chat_id)
         except asyncpg.UniqueViolationError as e:
             msg = f"Чат с id {chat_id} уже существует"
@@ -59,10 +58,9 @@ class ChatSQLRepository:
 
         """
         try:
-            async with self._connection.transaction():
-                status = await self._connection.execute(
-                    "DELETE FROM chats WHERE chat_id = $1", chat_id
-                )
+            status = await self._connection.execute(
+                "DELETE FROM chats WHERE chat_id = $1", chat_id
+            )
             if status == "DELETE 0":
                 msg = f"Чат с id {chat_id} не существует"
                 raise ChatDoesNotExistError(msg=msg)
