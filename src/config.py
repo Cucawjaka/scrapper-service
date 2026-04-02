@@ -1,3 +1,4 @@
+import math
 from datetime import timedelta
 from pathlib import Path
 from typing import Any, ClassVar, Literal
@@ -22,7 +23,8 @@ class AppConfig(BaseConfig):
     test_mode: bool = Field(default=True)
     grpc_server_mode: bool = Field(default=False)
     grpc_client_mode: bool = Field(default=False)
-    access_type: Literal["ORM", "SQL", "IN_MEMORY"] = Field(default=...)
+    db_access_type: Literal["ORM", "SQL", "IN_MEMORY"] = Field(default="IN_MEMORY")
+    bot_access_type: Literal["NETWORK"] = Field(default="NETWORK")
 
 
 class RestServerConfig(BaseConfig):
@@ -87,3 +89,23 @@ class PollingConfig(BaseConfig):
     def model_post_init(self, __context: Any) -> None:  # noqa: ANN401
         """Рассчитывает время блокировки строк для одного воркера."""
         self.lease_time: timedelta = timedelta(seconds=self.batch_size * 2)
+
+        expected_link_time_seconds = 2
+        safety_factor = 3
+
+        parallelism = min(
+            self.batch_size,
+            self.github_parallel_requests_limit
+            + self.stackoverflow_parallel_requests_limit,
+        )
+
+        waves = math.ceil(self.batch_size / parallelism)
+        self.lease_time = timedelta(
+            seconds=waves * expected_link_time_seconds * safety_factor
+        )
+
+
+class NotifyBotConfig(BaseConfig):
+    """Класс с конфигурацией для сервиса, который будет отправлять уведомления боту."""
+
+    notify_bot_batch_size: int = Field(default=30)
