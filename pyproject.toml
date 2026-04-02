@@ -33,6 +33,7 @@ pytest-asyncio = "*"
 mypy = ">=1.19.1,<2.0.0"
 grpcio-tools = ">=1.78.0,<2.0.0"
 testcontainers = "^4.14.1"
+pytest-httpserver = "^1.1.5"
 
 [tool.ruff]
 line-length = 88
