@@ -9,9 +9,11 @@ class GitHubLink(AbstractLink):
     def get_api_path(self) -> str:
         """Возвращает ссылку для получения данных по API."""
         parsed = urlparse(self.url)
-        return f"repos{parsed.path}"
+        path = parsed.path.strip("/")
+        return f"repos/{path}"
 
     def get_issues_path(self) -> str:
         """Возвращает ссылку для получения данных по API."""
         parsed = urlparse(self.url)
-        return f"repos/{parsed.path}/issues"
+        path = parsed.path.strip("/")
+        return f"repos/{path}/issues"
