@@ -4,6 +4,7 @@ import httpx
 import pytest
 from pytest_mock import AsyncMockType, MockerFixture
 
+from application.dto.poll import StackoverflowAPIContentDTO, StackoverflowEventType
 from domain.links.stackoverflow import StackoverflowLink
 from errors.application import IntegrationError, LinkIsNotSupportedError
 from infrastructure.clients.api.stackoverflow import (
@@ -107,20 +108,78 @@ async def test_get_with_request_error(
 
 
 @pytest.mark.asyncio
-async def test_get_many(
+async def test_get_comments(
     mocker: MockerFixture,
+    mock_httpx_client: AsyncMockType,
     stackoverflow_client: StackoverflowAPIClient,
 ) -> None:
-    """Проверяет получение результатов и ошибок для нескольких ссылок."""
-    link2 = StackoverflowLink(
-        url="https://stackoverflow.com/questions/67890/example",
+    """Проверяет успешное получение комментариев от Stackoverflow."""
+    fromdate = datetime(2026, 1, 1, 10, 0, tzinfo=UTC)
+    todate = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
+
+    response = mocker.Mock()
+    response.status_code = 200
+    response.json.return_value = {
+        ITEMS_FIELD_NAME: [
+            {
+                "owner": {"display_name": "alice"},
+                "creation_date": 1767265200,
+                "body": "Use separate outbox worker",
+            },
+        ]
+    }
+    mock_httpx_client.get.return_value = response
+
+    result = await stackoverflow_client.get_comments(
+        link,
+        fromdate=fromdate,
+        todate=todate,
     )
-    success_result = mocker.Mock(link=link)
 
-    get_mock = mocker.patch.object(stackoverflow_client, "get")
-    get_mock.side_effect = [success_result, IntegrationError("error")]
+    assert result == (
+        StackoverflowAPIContentDTO(
+            type=StackoverflowEventType.COMMENT,
+            username="alice",
+            created_at=datetime.fromtimestamp(1767265200, UTC),
+            preview="Use separate outbox worker",
+        ),
+    )
 
-    results, errors = await stackoverflow_client.get_many([link, link2])
 
-    assert results == [success_result]
-    assert isinstance(errors[link2], IntegrationError)
+@pytest.mark.asyncio
+async def test_get_answers(
+    mocker: MockerFixture,
+    mock_httpx_client: AsyncMockType,
+    stackoverflow_client: StackoverflowAPIClient,
+) -> None:
+    """Проверяет успешное получение ответов по Stack Overflow ссылке."""
+    fromdate = datetime(2026, 1, 1, 10, 0, tzinfo=UTC)
+    todate = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
+
+    response = mocker.Mock()
+    response.status_code = 200
+    response.json.return_value = {
+        ITEMS_FIELD_NAME: [
+            {
+                "owner": {"display_name": "alice"},
+                "creation_date": 1767265200,
+                "body": "Use separate outbox worker",
+            },
+        ]
+    }
+    mock_httpx_client.get.return_value = response
+
+    result = await stackoverflow_client.get_answers(
+        link,
+        fromdate=fromdate,
+        todate=todate,
+    )
+
+    assert result == (
+        StackoverflowAPIContentDTO(
+            type=StackoverflowEventType.ANSWER,
+            username="alice",
+            created_at=datetime.fromtimestamp(1767265200, UTC),
+            preview="Use separate outbox worker",
+        ),
+    )

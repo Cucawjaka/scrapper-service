@@ -4,13 +4,18 @@ import httpx
 import pytest
 from pytest_mock import AsyncMockType, MockerFixture
 
+from application.dto.poll import GithubAPIContentDTO, GithubEventType
 from domain.links.github import GitHubLink
 from errors.application import (
     IntegrationError,
     LinkIsIncorrectError,
     LinkIsNotSupportedError,
 )
-from infrastructure.clients.api.github import LAST_UPDATED_FIELD_NAME, GitHubAPIClient
+from infrastructure.clients.api.github import (
+    CREATED_AT_FIELD_NAME,
+    LAST_UPDATED_FIELD_NAME,
+    GitHubAPIClient,
+)
 
 link = GitHubLink(url="https://github.com/octocat/Hello-World")
 
@@ -101,18 +106,52 @@ async def test_get_with_request_error(
 
 
 @pytest.mark.asyncio
-async def test_get_many(
+async def test_get_events(
     mocker: MockerFixture,
+    mock_httpx_client: AsyncMockType,
     github_client: GitHubAPIClient,
 ) -> None:
-    """Проверяет получение результатов и ошибок для нескольких ссылок."""
-    link2 = GitHubLink(url="https://github.com/octocat/Spoon-Knife")
-    success_result = mocker.Mock(link=link)
+    """Проверяет успешное получение событий по GitHub ссылке."""
+    fromdate = datetime.fromisoformat("2026-01-01T10:00:00+00:00")
 
-    get_mock = mocker.patch.object(github_client, "get")
-    get_mock.side_effect = [success_result, IntegrationError("error")]
+    response = mocker.Mock()
+    response.status_code = 200
+    response.json.return_value = [
+        {
+            "user": {"login": "octocat"},
+            CREATED_AT_FIELD_NAME: "2026-01-01T11:00:00Z",
+            LAST_UPDATED_FIELD_NAME: "2026-01-01T12:00:00Z",
+            "body": "Fix bug in notification flow",
+            "title": "Fix notification bug",
+            "pull_request": {},
+        },
+        {
+            "user": {"login": "hubot"},
+            CREATED_AT_FIELD_NAME: "2026-01-01T13:00:00Z",
+            LAST_UPDATED_FIELD_NAME: "2026-01-01T14:00:00Z",
+            "body": "Application crashes on startup",
+            "title": "Startup crash",
+        },
+    ]
+    mock_httpx_client.get.return_value = response
 
-    results, errors = await github_client.get_many([link, link2])
+    result = await github_client.get_events(link, fromdate=fromdate)
 
-    assert results == [success_result]
-    assert isinstance(errors[link2], IntegrationError)
+    assert result == (
+        GithubAPIContentDTO(
+            type=GithubEventType.PULL_REQUEST,
+            username="octocat",
+            created_at=datetime.fromisoformat("2026-01-01T11:00:00+00:00"),
+            updated_at=datetime.fromisoformat("2026-01-01T12:00:00+00:00"),
+            preview="Fix bug in notification flow",
+            event_name="Fix notification bug",
+        ),
+        GithubAPIContentDTO(
+            type=GithubEventType.ISSUE,
+            username="hubot",
+            created_at=datetime.fromisoformat("2026-01-01T13:00:00+00:00"),
+            updated_at=datetime.fromisoformat("2026-01-01T14:00:00+00:00"),
+            preview="Application crashes on startup",
+            event_name="Startup crash",
+        ),
+    )
