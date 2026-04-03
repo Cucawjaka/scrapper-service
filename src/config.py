@@ -34,7 +34,7 @@ class RestServerConfig(BaseConfig):
     rest_server_port: int = Field(default=...)
 
 
-class GRPCServerCongig(BaseConfig):
+class GRPCServerConfig(BaseConfig):
     """Класс с конфигурацией для gRPC сервера."""
 
     grpc_server_endpoint: str = Field(default=...)
@@ -85,6 +85,9 @@ class PollingConfig(BaseConfig):
     stackoverflow_parallel_requests_limit: int = Field(default=10)
     base_poll_interval: timedelta = Field(default=timedelta(minutes=10))
     max_poll_interval: timedelta = Field(default=timedelta(hours=1))
+
+    workers: int = Field(default=1)
+    worker_timeout: int = Field(default=60)
 
     def model_post_init(self, __context: Any) -> None:  # noqa: ANN401
         """Рассчитывает время блокировки строк для одного воркера."""
