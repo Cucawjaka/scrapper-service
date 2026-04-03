@@ -6,7 +6,7 @@ from application.interfaces.repositories.chat import IChatRepository
 from application.interfaces.repositories.link import ILinkRepository
 from application.interfaces.repositories.tag import ITagRepository
 from application.interfaces.uow import IUnitOfWork
-from application.services.polling import PollingService
+from application.services.link_validation import LinkValidationService
 from errors.application import ChatDoesNotExistError
 
 logger = structlog.getLogger(__name__)
@@ -20,14 +20,14 @@ class TrackLinkUseCase:
         link_repository: ILinkRepository,
         chat_repository: IChatRepository,
         tag_repository: ITagRepository,
-        polling_service: PollingService,
+        link_validation_service: LinkValidationService,
         uow: IUnitOfWork,
         link_poll_state_factory: LinkPollStateFactory,
     ) -> None:
         self._link_repository = link_repository
         self._chat_repository = chat_repository
         self._tag_repository = tag_repository
-        self._polling_service = polling_service
+        self._link_validation_service = link_validation_service
         self._uow = uow
         self._link_poll_state_factory = link_poll_state_factory
 
@@ -47,7 +47,7 @@ class TrackLinkUseCase:
             LinkIsIncorrectError: при некорректной ссылке
 
         """
-        await self._polling_service.check_link(link.link)
+        await self._link_validation_service.check_link(link.link)
 
         poll_state = self._link_poll_state_factory.default_poll_state(link=link.link)
 

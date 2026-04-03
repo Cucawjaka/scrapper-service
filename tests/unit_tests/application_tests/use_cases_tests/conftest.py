@@ -3,16 +3,22 @@ from pytest_mock import AsyncMockType, MockerFixture, MockType
 
 from application.dto.request_context import RequestContextDTO
 from application.factories.poll_state_factory import LinkPollStateFactory
+from application.interfaces.bot_sender import IBotSender
 from application.interfaces.repositories.chat import IChatRepository
 from application.interfaces.repositories.link import ILinkRepository
+from application.interfaces.repositories.notification_outbox import (
+    INotificationOutboxRepository,
+)
 from application.interfaces.repositories.tag import ITagRepository
 from application.interfaces.uow import IUnitOfWork
-from application.services.notification import NotificationService
+from application.services.link_validation import LinkValidationService
+from application.services.notification_builder import NotificationBuilderService
 from application.services.polling import PollingService
 from application.use_cases.chat_delete import ChatDeleteUseCase
 from application.use_cases.chat_register import ChatRegisterUseCase
 from application.use_cases.link_poll import LinkPollUseCase
 from application.use_cases.list_links import ListLinksUseCase
+from application.use_cases.notify_bot import NotifyBotUseCase
 from application.use_cases.track_link import TrackLinkUseCase
 from application.use_cases.untrack_link import UntrackLinkUseCase
 
@@ -42,9 +48,21 @@ def mock_polling_service(mocker: MockerFixture) -> AsyncMockType:
 
 
 @pytest.fixture
-def mock_notification_service(mocker: MockerFixture) -> AsyncMockType:
-    """Создает мок сервиса NotificationService."""
-    return mocker.AsyncMock(spec=NotificationService)
+def mock_notification_outbox_repository(mocker: MockerFixture) -> AsyncMockType:
+    """Создает мок интерфейса INotificationOutboxRepository."""
+    return mocker.AsyncMock(spec=INotificationOutboxRepository)
+
+
+@pytest.fixture
+def mock_notification_builder_service(mocker: MockerFixture) -> AsyncMockType:
+    """Создает мок сервиса NotificationBuilderService."""
+    return mocker.AsyncMock(spec=NotificationBuilderService)
+
+
+@pytest.fixture
+def mock_link_validation_service(mocker: MockerFixture) -> AsyncMockType:
+    """Создает мок сервиса LinkValidationService."""
+    return mocker.AsyncMock(spec=LinkValidationService)
 
 
 @pytest.fixture
@@ -103,7 +121,7 @@ def track_link_use_case(
     mock_link_repository: AsyncMockType,
     mock_chat_repository: AsyncMockType,
     mock_tag_repository: AsyncMockType,
-    mock_polling_service: AsyncMockType,
+    mock_link_validation_service: AsyncMockType,
     mock_uow: AsyncMockType,
     link_poll_state_factory: MockType,
 ) -> TrackLinkUseCase:
@@ -111,10 +129,10 @@ def track_link_use_case(
     return TrackLinkUseCase(
         link_repository=mock_link_repository,
         chat_repository=mock_chat_repository,
-        polling_service=mock_polling_service,
+        tag_repository=mock_tag_repository,
+        link_validation_service=mock_link_validation_service,
         uow=mock_uow,
         link_poll_state_factory=link_poll_state_factory,
-        tag_repository=mock_tag_repository,
     )
 
 
@@ -135,8 +153,9 @@ def untrack_link_use_case(
 @pytest.fixture
 def link_poll_use_case(
     mock_link_repository: AsyncMockType,
+    mock_notification_outbox_repository: AsyncMockType,
     mock_polling_service: AsyncMockType,
-    mock_notification_service: AsyncMockType,
+    mock_notification_builder_service: AsyncMockType,
     mock_uow: AsyncMockType,
     link_poll_state_factory: MockType,
 ) -> LinkPollUseCase:
@@ -144,8 +163,9 @@ def link_poll_use_case(
     return LinkPollUseCase(
         batch_size=10,
         link_repository=mock_link_repository,
+        notification_outbox_repository=mock_notification_outbox_repository,
         polling_service=mock_polling_service,
-        notification_service=mock_notification_service,
+        notification_builder_service=mock_notification_builder_service,
         uow=mock_uow,
         link_poll_state_factory=link_poll_state_factory,
     )
@@ -155,3 +175,24 @@ def link_poll_use_case(
 def context() -> RequestContextDTO:
     """Создает экземпляр RequestContextDTO для тестов."""
     return RequestContextDTO(trace_id="test")
+
+
+@pytest.fixture
+def mock_bot_sender(mocker: MockerFixture) -> AsyncMockType:
+    """Создает мок интерфейса IBotSender."""
+    return mocker.AsyncMock(spec=IBotSender)
+
+
+@pytest.fixture
+def notify_bot_use_case(
+    mock_notification_outbox_repository: AsyncMockType,
+    mock_bot_sender: AsyncMockType,
+    mock_uow: AsyncMockType,
+) -> NotifyBotUseCase:
+    """Создает экземпляр NotifyBotUseCase."""
+    return NotifyBotUseCase(
+        batch_size=10,
+        notification_outbox_repository=mock_notification_outbox_repository,
+        bot_sender=mock_bot_sender,
+        uow=mock_uow,
+    )
