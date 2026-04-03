@@ -16,11 +16,20 @@ from testcontainers.postgres import PostgresContainer
 
 from application.factories.link import LinkFactory
 from application.interfaces.repositories.chat import IChatRepository
+from application.interfaces.repositories.notification_outbox import (
+    INotificationOutboxRepository,
+)
 from config import DatabaseConfig
 from infrastructure.repositories.chat.orm import ChatORMRepository
 from infrastructure.repositories.chat.sql import ChatSQLRepository
 from infrastructure.repositories.link.orm import LinkORMRepository
 from infrastructure.repositories.link.sql import LinkSQLRepository
+from infrastructure.repositories.notification_outbox.orm import (
+    NotificationOutboxORMRepository,
+)
+from infrastructure.repositories.notification_outbox.sql import (
+    NotificationOutboxSQLRepository,
+)
 from infrastructure.repositories.tag.orm import TagORMRepository
 from infrastructure.repositories.tag.sql import TagSQLRepository
 
@@ -209,6 +218,22 @@ def tag_sql_repository(connection: asyncpg.Connection) -> TagSQLRepository:
 
 
 @pytest.fixture
+def notification_outbox_orm_repository(
+    session: AsyncSession,
+) -> NotificationOutboxORMRepository:
+    """Создает orm репозиторий для работы с outbox уведомлений."""
+    return NotificationOutboxORMRepository(session=session)
+
+
+@pytest.fixture
+def notification_outbox_sql_repository(
+    connection: asyncpg.Connection,
+) -> NotificationOutboxSQLRepository:
+    """Создает sql репозиторий для работы с outbox уведомлений."""
+    return NotificationOutboxSQLRepository(connection=connection)
+
+
+@pytest.fixture
 def access_type(request: pytest.FixtureRequest) -> str:
     """Возвращает тип доступа к базе данных для тестов."""
     return request.param
@@ -248,3 +273,15 @@ def tag_repository(
     if access_type == "orm":
         return tag_orm_repository
     return tag_sql_repository
+
+
+@pytest.fixture
+def notification_outbox_repository(
+    access_type: str,
+    notification_outbox_orm_repository: NotificationOutboxORMRepository,
+    notification_outbox_sql_repository: NotificationOutboxSQLRepository,
+) -> INotificationOutboxRepository:
+    """Фабрика репозиториев для работы с outbox уведомлений."""
+    if access_type == "orm":
+        return notification_outbox_orm_repository
+    return notification_outbox_sql_repository

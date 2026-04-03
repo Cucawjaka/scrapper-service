@@ -6,9 +6,14 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from application.dto.link import LinkDTO, LinkPollStateDTO, LinkToDeleteDTO
+from application.dto.notification import LinkNotifyDTO
+from application.dto.notification_outbox import NotificationOutboxDTO
 from application.factories.poll_state_factory import LinkPollStateFactory
 from application.interfaces.repositories.chat import IChatRepository
 from application.interfaces.repositories.link import ILinkRepository
+from application.interfaces.repositories.notification_outbox import (
+    INotificationOutboxRepository,
+)
 from application.interfaces.repositories.tag import ITagRepository
 from config import PollingConfig
 from domain.links.github import GitHubLink
@@ -30,6 +35,25 @@ link_dto = LinkDTO(
     tags=tags,
     chat_id=chat_id,
 )
+
+
+@pytest.fixture
+def payloads() -> list[LinkNotifyDTO]:
+    """Создает список payload для тестов."""
+    payload1 = LinkNotifyDTO(
+        link_id="1",
+        url="https://github.com/octocat/Hello-World",
+        tg_chat_ids=[1, 2],
+        description="message 1",
+    )
+
+    payload2 = LinkNotifyDTO(
+        link_id="2",
+        url="https://github.com/octocat/Spoon-Knife",
+        tg_chat_ids=[3],
+        description="message 2",
+    )
+    return [payload1, payload2]
 
 
 @pytest.fixture
@@ -376,3 +400,76 @@ async def test_schema_after_migrations(
     existing_tables = {row[0] for row in result.fetchall()}
     expected_tables = {"chats", "links", "subscriptions", "tags", "link_tags"}
     assert expected_tables <= existing_tables
+
+
+@pytest.mark.db_test
+@pytest.mark.parametrize("access_type", ["orm", "sql"], indirect=True)
+@pytest.mark.asyncio
+async def test_add_notifications(
+    notification_outbox_repository: INotificationOutboxRepository,
+    payloads: list[LinkNotifyDTO],
+) -> None:
+    """Проверяет сохранение уведомлений в outbox."""
+    await notification_outbox_repository.add(payloads)
+
+    result = await notification_outbox_repository.get_notifications_to_send()
+
+    assert result[0].payload == payloads[0].to_dict()
+    assert result[0].is_processed is False
+    assert result[1].payload == payloads[1].to_dict()
+    assert result[1].is_processed is False
+
+
+@pytest.mark.db_test
+@pytest.mark.parametrize("access_type", ["orm", "sql"], indirect=True)
+@pytest.mark.asyncio
+async def test_get_notifications_to_send(
+    notification_outbox_repository: INotificationOutboxRepository,
+    payloads: list[LinkNotifyDTO],
+) -> None:
+    """Проверяет получение батча необработанных уведомлений."""
+    payload3 = LinkNotifyDTO(
+        link_id="3",
+        url="https://github.com/octocat/test-repo",
+        tg_chat_ids=[4],
+        description="message 3",
+    )
+    payloads.append(payload3)
+
+    await notification_outbox_repository.add(payloads)
+
+    result = await notification_outbox_repository.get_notifications_to_send(
+        batch_size=2
+    )
+
+    assert result[0].payload == payloads[0].to_dict()
+    assert result[0].is_processed is False
+    assert result[1].payload == payloads[1].to_dict()
+    assert result[1].is_processed is False
+
+
+@pytest.mark.db_test
+@pytest.mark.parametrize("access_type", ["orm", "sql"], indirect=True)
+@pytest.mark.asyncio
+async def test_mark_as_processed(
+    notification_outbox_repository: INotificationOutboxRepository,
+    payloads: list[LinkNotifyDTO],
+) -> None:
+    """Проверяет пометку уведомлений как обработанных."""
+    await notification_outbox_repository.add(payloads)
+
+    created = await notification_outbox_repository.get_notifications_to_send()
+    id1 = created[0].id
+    id2 = created[1].id
+
+    await notification_outbox_repository.mark_as_processed([id1])
+
+    result = await notification_outbox_repository.get_notifications_to_send()
+
+    assert result == [
+        NotificationOutboxDTO(
+            id=id2,
+            payload=payloads[1].to_dict(),
+            is_processed=False,
+        )
+    ]
