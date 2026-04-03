@@ -1,38 +1,20 @@
-from collections.abc import AsyncGenerator
-from typing import NewType
-
-import httpx
 from dishka import Provider, Scope, provide
 
 from application.interfaces.clients.bot import IBotClient
 from application.interfaces.clients.github_client import IGitHubClient
 from application.interfaces.clients.stackoverflow_client import IStackoverflowClient
-from config import HTTPClientsConfig
 from infrastructure.clients.api.github_noop import GitHubNoopClient
 from infrastructure.clients.api.stackoverflow_noop import StackoverflowNoopClient
-from infrastructure.clients.bot.rest import RestBotClient
-
-BotHttpxClient = NewType("BotHttpxClient", httpx.AsyncClient)
+from infrastructure.clients.bot.noop import NoopBotClient
 
 
 class RestNoopClientsProvider(Provider):
     """Провайдер для разрешения зависимостей, связанных с клиентами."""
 
     @provide(scope=Scope.APP)
-    async def bot_httpx(
-        self, rest_client_config: HTTPClientsConfig
-    ) -> AsyncGenerator[BotHttpxClient, None]:
-        """Создает httpx клиента для работы с bot service."""
-        client = httpx.AsyncClient(base_url=rest_client_config.bot_rest_base_url)
-        try:
-            yield BotHttpxClient(client)
-        finally:
-            await client.aclose()
-
-    @provide(scope=Scope.APP)
-    def bot_client(self, bot_httpx: BotHttpxClient) -> IBotClient:
+    def bot_client(self) -> IBotClient:
         """Создает экземпляр RestBotClient."""
-        return RestBotClient(client=bot_httpx)
+        return NoopBotClient()
 
     @provide(scope=Scope.APP)
     def github_api_client(
