@@ -17,7 +17,8 @@ ROOT_PATH = Path(__file__).resolve().parents[2]
 def ensure_docker_available() -> None:
     """Проверяет доступность демона."""
     # os.environ.setdefault(
-    #     "DOCKER_HOST", "unix:///home/cucawjaka/.docker/desktop/docker.sock"  # noqa: E501, ERA001
+    #     "DOCKER_HOST",
+    #     "unix:///home/cucawjaka/.docker/desktop/docker.sock",  # noqa: ERA001
     # )  # noqa: ERA001, RUF100
     # os.environ.setdefault("TESTCONTAINERS_RYUK_DISABLED", "true")  # noqa: ERA001
 
@@ -55,8 +56,6 @@ def url(image: DockerImage) -> Generator[str, None, None]:
         .with_env("BOT_GRPC_ENDPOINT", "127.0.0.2:50050")
         .with_env("GITHUB_TOKEN", "secret")
         .with_env("STACKOVERFLOW_TOKEN", "secret")
-        .with_env("ACCESS_TYPE", "IN_MEMORY")
-        .with_env("BATCH_SIZE", "200")
     )
 
     container.start()
