@@ -3,7 +3,7 @@ from dishka import Provider, Scope, provide
 
 from config import (
     DatabaseConfig,
-    GRPCServerCongig,
+    GRPCServerConfig,
     HTTPClientsConfig,
     NotifyBotConfig,
     PollingConfig,
@@ -32,15 +32,15 @@ class ConfigProvider(Provider):
         return config
 
     @provide(scope=Scope.APP)
-    def grpc_server_config(self) -> GRPCServerCongig:
+    def grpc_server_config(self) -> GRPCServerConfig:
         """Создает и возвращает экземпляр конфигурации gRPC сервера.
 
         Returns
-            GRPCServerCongig: объект с настройками gRPC сервера.
+            GRPCServerConfig: объект с настройками gRPC сервера.
 
         """
         try:
-            config = GRPCServerCongig()
+            config = GRPCServerConfig()
         except Exception as e:
             logger.exception("Ошибка при загрузке конфигурации", error=str(e))
             raise
