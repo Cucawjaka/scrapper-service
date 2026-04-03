@@ -6,11 +6,17 @@ from dishka import Provider, Scope, provide
 from application.factories.link import LinkFactory
 from application.interfaces.repositories.chat import IChatRepository
 from application.interfaces.repositories.link import ILinkRepository
+from application.interfaces.repositories.notification_outbox import (
+    INotificationOutboxRepository,
+)
 from application.interfaces.repositories.tag import ITagRepository
 from application.interfaces.uow import IUnitOfWork
 from config import DatabaseConfig, PollingConfig
 from infrastructure.repositories.chat.sql import ChatSQLRepository
 from infrastructure.repositories.link.sql import LinkSQLRepository
+from infrastructure.repositories.notification_outbox.sql import (
+    NotificationOutboxSQLRepository,
+)
 from infrastructure.repositories.tag.sql import TagSQLRepository
 from infrastructure.uows.sql import SQLUnitOfWork
 
@@ -87,5 +93,20 @@ class RepositoriesProvider(Provider):
 
         """
         return TagSQLRepository(
+            connection=connection,
+        )
+
+    @provide(scope=Scope.REQUEST)
+    def notification_outbox_sql_repository(
+        self,
+        connection: asyncpg.Connection,
+    ) -> INotificationOutboxRepository:
+        """Фабрика для создания экземпляра NotificationOutboxSQLRepository.
+
+        Returns
+            INotificationOutboxRepository: экземпляр NotificationOutboxSQLRepository.
+
+        """
+        return NotificationOutboxSQLRepository(
             connection=connection,
         )

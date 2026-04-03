@@ -11,11 +11,17 @@ from sqlalchemy.ext.asyncio import (
 from application.factories.link import LinkFactory
 from application.interfaces.repositories.chat import IChatRepository
 from application.interfaces.repositories.link import ILinkRepository
+from application.interfaces.repositories.notification_outbox import (
+    INotificationOutboxRepository,
+)
 from application.interfaces.repositories.tag import ITagRepository
 from application.interfaces.uow import IUnitOfWork
 from config import DatabaseConfig, PollingConfig
 from infrastructure.repositories.chat.orm import ChatORMRepository
 from infrastructure.repositories.link.orm import LinkORMRepository
+from infrastructure.repositories.notification_outbox.orm import (
+    NotificationOutboxORMRepository,
+)
 from infrastructure.repositories.tag.orm import TagORMRepository
 from infrastructure.uows.orm import ORMUnitOfWork
 
@@ -84,5 +90,19 @@ class RepositoriesProvider(Provider):
 
         """
         return TagORMRepository(
+            session=session,
+        )
+
+    @provide(scope=Scope.REQUEST)
+    def notification_outbox_orm_repository(
+        self, session: AsyncSession
+    ) -> INotificationOutboxRepository:
+        """Фабрика для создания экземпляра NotificationOutboxORMRepository.
+
+        Returns
+            INotificationOutboxRepository: экземпляр NotificationOutboxORMRepository.
+
+        """
+        return NotificationOutboxORMRepository(
             session=session,
         )

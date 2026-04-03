@@ -4,10 +4,16 @@ from dishka import Provider, Scope, provide
 
 from application.interfaces.repositories.chat import IChatRepository
 from application.interfaces.repositories.link import ILinkRepository
+from application.interfaces.repositories.notification_outbox import (
+    INotificationOutboxRepository,
+)
 from application.interfaces.repositories.tag import ITagRepository
 from application.interfaces.uow import IUnitOfWork
 from infrastructure.repositories.chat.in_memory import ChatInMemoryRepository
 from infrastructure.repositories.link.in_memory import LinkInMemoryRepository
+from infrastructure.repositories.notification_outbox.in_memory import (
+    NotificationOutboxInMemoryRepository,
+)
 from infrastructure.repositories.tag.in_memory import TagInMemoryRepository
 from infrastructure.uows.in_memory import InMemoryUnitOfWork
 
@@ -54,3 +60,16 @@ class RepositoriesProvider(Provider):
 
         """
         return TagInMemoryRepository()
+
+    @provide(scope=Scope.REQUEST)
+    def notification_outbox_orm_repository(
+        self,
+    ) -> INotificationOutboxRepository:
+        """Фабрика для создания экземпляра NotificationOutboxInMemoryRepository.
+
+        Returns
+            INotificationOutboxRepository: экземпляр
+                NotificationOutboxInMemoryRepository.
+
+        """
+        return NotificationOutboxInMemoryRepository()
