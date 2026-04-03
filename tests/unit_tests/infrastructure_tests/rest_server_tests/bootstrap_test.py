@@ -7,7 +7,6 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
 
-from infrastructure.poller_runner import PollerRunner
 from infrastructure.rest_server.bootstrap import create_app, create_lifespan
 
 
@@ -17,13 +16,15 @@ async def test_create_lifespan_in_test_mode(mocker: MockerFixture) -> None:
     container = mocker.Mock()
     container.close = mocker.AsyncMock()
 
-    polling_runner = mocker.Mock()
-    polling_runner.start = mocker.Mock()
-    polling_runner.stop = mocker.AsyncMock()
+    polling_supervisor = mocker.Mock()
+    notify_runner = mocker.Mock()
+    polling_supervisor.start = mocker.Mock()
+    polling_supervisor.stop = mocker.AsyncMock()
 
     lifespan = create_lifespan(
         container=container,
-        polling_runner=polling_runner,
+        polling_supervisor=polling_supervisor,
+        notify_runner=notify_runner,
         test_mode=True,
         grpc_mode=False,
     )
@@ -36,15 +37,18 @@ async def test_create_lifespan_in_test_mode(mocker: MockerFixture) -> None:
     async with run():
         pass
 
-    polling_runner.start.assert_not_called()
-    polling_runner.stop.assert_not_awaited()
+    polling_supervisor.start.assert_not_called()
+    polling_supervisor.stop.assert_not_awaited()
     container.close.assert_awaited_once()
 
 
 def test_lifespan(mocker: MockerFixture) -> None:
-    """Проверяет корректную работу lifespan сообытий."""
+    """Проверяет корректную работу lifespan событий."""
     container = mocker.Mock(spec=AsyncContainer)
-    polling_runner = mocker.AsyncMock(PollerRunner)
+    polling_supervisor = mocker.Mock()
+
+    notify_runner = mocker.Mock()
+    notify_runner.stop = mocker.AsyncMock()
 
     request_container = mocker.AsyncMock()
 
@@ -54,18 +58,19 @@ def test_lifespan(mocker: MockerFixture) -> None:
 
     container.return_value = container_cm
 
-    app = create_app(polling_runner, container)
+    app = create_app(polling_supervisor, notify_runner, container)
 
     with TestClient(app) as _:
-        polling_runner.start.assert_called_once()
+        polling_supervisor.start.assert_called_once()
 
-    polling_runner.stop.assert_awaited_once()
+    polling_supervisor.stop.assert_called_once()
     container.close.assert_awaited_once()
 
 
 def test_create_app(mocker: MockerFixture) -> None:
     """Проверяет сборку FastAPI приложения."""
-    polling_runner = mocker.Mock()
+    polling_supervisor = mocker.Mock()
+    notify_runner = mocker.Mock()
     container = mocker.Mock()
     app_mock = mocker.Mock()
 
@@ -79,11 +84,16 @@ def test_create_app(mocker: MockerFixture) -> None:
 
     mocker.patch("infrastructure.rest_server.bootstrap.FastAPI", return_value=app_mock)
 
-    create_app(polling_runner=polling_runner, container=container)
+    create_app(
+        polling_supervisor=polling_supervisor,
+        notify_runner=notify_runner,
+        container=container,
+    )
 
     create_lifespan_mock.assert_called_once_with(
-        container,
-        polling_runner,
+        container=container,
+        polling_supervisor=polling_supervisor,
+        notify_runner=notify_runner,
         test_mode=False,
         grpc_mode=False,
     )

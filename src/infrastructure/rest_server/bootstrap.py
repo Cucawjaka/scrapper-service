@@ -1,3 +1,4 @@
+import asyncio
 import contextlib
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
@@ -8,8 +9,7 @@ from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 
-from application.use_cases.link_poll import LinkPollUseCase
-from config import GRPCServerCongig
+from config import GRPCServerConfig
 from errors.application import (
     ChatDoesNotExistError,
     ChatIsAlreadyRegisterError,
@@ -19,7 +19,7 @@ from errors.application import (
     NotFoundError,
 )
 from infrastructure.grpc_server.bootstrap import create_server
-from infrastructure.poller_runner import PollerRunner
+from infrastructure.polling_supervisor import PollingSupervisor
 from infrastructure.rest_server.api.chat_router import router as chat_router
 from infrastructure.rest_server.api.link_router import router as link_router
 from infrastructure.rest_server.exception_handlers import (
@@ -32,13 +32,15 @@ from infrastructure.rest_server.exception_handlers import (
     validation_exception_handler,
 )
 from infrastructure.rest_server.middlewares.log import log_middleware
+from infrastructure.runners.notify import NotifyRunner
 
 logger = structlog.get_logger(__name__)
 
 
 def create_lifespan(
     container: AsyncContainer,
-    polling_runner: PollerRunner,
+    polling_supervisor: PollingSupervisor,
+    notify_runner: NotifyRunner,
     *,
     test_mode: bool = False,
     grpc_mode: bool = False,
@@ -47,7 +49,8 @@ def create_lifespan(
 
     Args:
         container (AsyncContainer): IoC контейнер
-        polling_runner (PollerRunner): диспетчер поллинга ссылок
+        polling_supervisor (PollingSupervisor): диспетчер поллинга ссылок
+        notify_runner (NotifyRunner): диспетчер отправки уведомлений
         test_mode (bool): флаг тестового режима
         grpc_mode (bool): флаг gRPC режима
 
@@ -60,12 +63,11 @@ def create_lifespan(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:  # noqa: ARG001
         if not test_mode:
-            async with container() as request_container:
-                use_case = await request_container.get(LinkPollUseCase)
-                polling_runner.start(use_case)
+            polling_supervisor.start()
+            notify_runner.start(container=container)
 
         if grpc_mode:
-            grpc_config = await container.get(GRPCServerCongig)
+            grpc_config = await container.get(GRPCServerConfig)
             grpc_server = create_server(
                 container=container, grpc_endpoint=grpc_config.grpc_server_endpoint
             )
@@ -79,7 +81,8 @@ def create_lifespan(
             yield
         finally:
             if not test_mode:
-                await polling_runner.stop()
+                await notify_runner.stop()
+                await asyncio.to_thread(polling_supervisor.stop)
 
             if grpc_mode:
                 await grpc_server.stop(None)
@@ -91,7 +94,8 @@ def create_lifespan(
 
 
 def create_app(
-    polling_runner: PollerRunner,
+    polling_supervisor: PollingSupervisor,
+    notify_runner: NotifyRunner,
     container: AsyncContainer,
     *,
     test_mode: bool = False,
@@ -101,7 +105,8 @@ def create_app(
 
     Args:
         container (AsyncContainer): IoC контейнер
-        polling_runner (PollerRunner): диспетчер поллинга ссылок
+        polling_supervisor (PollingSupervisor): диспетчер поллинга ссылок
+        notify_runner (NotifyRunner): диспетчер отправки уведомлений
         test_mode (bool): флаг тестового режима
         grpc_mode (bool): флаг gRPC режима
 
@@ -111,7 +116,11 @@ def create_app(
     """
     app = FastAPI(
         lifespan=create_lifespan(
-            container, polling_runner, test_mode=test_mode, grpc_mode=grpc_mode
+            container=container,
+            polling_supervisor=polling_supervisor,
+            notify_runner=notify_runner,
+            test_mode=test_mode,
+            grpc_mode=grpc_mode,
         ),
         docs_url="/docs",
         title="Scrapper Service",
