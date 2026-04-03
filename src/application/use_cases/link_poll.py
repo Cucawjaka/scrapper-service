@@ -4,11 +4,15 @@ import structlog
 
 from application.dto.link import LinkPollStateDTO
 from application.dto.notification import LinkPollResultDTO
+from application.dto.poll import PollingRequestDTO
 from application.dto.request_context import RequestContextDTO
 from application.factories.poll_state_factory import LinkPollStateFactory
 from application.interfaces.repositories.link import ILinkRepository
+from application.interfaces.repositories.notification_outbox import (
+    INotificationOutboxRepository,
+)
 from application.interfaces.uow import IUnitOfWork
-from application.services.notification import NotificationService
+from application.services.notification_builder import NotificationBuilderService
 from application.services.polling import PollingService
 from domain.links.abstract import AbstractLink
 
@@ -22,15 +26,17 @@ class LinkPollUseCase:
         self,
         batch_size: int,
         link_repository: ILinkRepository,
+        notification_outbox_repository: INotificationOutboxRepository,
         polling_service: PollingService,
-        notification_service: NotificationService,
+        notification_builder_service: NotificationBuilderService,
         uow: IUnitOfWork,
         link_poll_state_factory: LinkPollStateFactory,
     ) -> None:
         self._batch_size = batch_size
         self._link_repository = link_repository
+        self._notification_outbox_repository = notification_outbox_repository
         self._polling_service = polling_service
-        self._notification_service = notification_service
+        self._notification_builder_service = notification_builder_service
         self._uow = uow
         self._link_poll_state_factory = link_poll_state_factory
 
@@ -53,7 +59,12 @@ class LinkPollUseCase:
                 break
 
             polled_links, errors = await self._polling_service.fetch_updates(
-                list(previous_states)
+                [
+                    PollingRequestDTO(
+                        link=state.link, last_updated_at=state.last_updated_at
+                    )
+                    for state in previous_states.values()
+                ]
             )
 
             if errors:
@@ -71,12 +82,11 @@ class LinkPollUseCase:
                 current_time=current_time,
             )
 
-            await self._notification_service.notify_bot_service(
-                links=links_to_notify,
-                context=context,
-            )
-
             async with self._uow:
+                notifications = await self._notification_builder_service.build(
+                    links=links_to_notify,
+                )
+                await self._notification_outbox_repository.add(notifications)
                 await self._link_repository.update_poll_states(new_poll_states)
 
     def _build_new_states_and_notifications(
