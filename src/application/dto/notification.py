@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from application.dto.poll import EventDTO
 from domain.links.abstract import AbstractLink
 
 
@@ -10,6 +11,7 @@ class LinkPollResultDTO:
 
     link: AbstractLink
     last_updated_at: datetime
+    events: tuple[EventDTO, ...] = field(default_factory=tuple)
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,3 +22,17 @@ class LinkNotifyDTO:
     url: str
     tg_chat_ids: list[int]
     description: str = field(default="Получено обновление по ссылке")
+
+    def to_dict(self) -> dict[str, str | list[int]]:
+        """Преобразует DTO в словарь.
+
+        Returns
+            dict[str, str | list[int]]: словарь с данными DTO
+
+        """
+        return {
+            "link_id": self.link_id,
+            "url": self.url,
+            "tg_chat_ids": self.tg_chat_ids,
+            "description": self.description,
+        }
