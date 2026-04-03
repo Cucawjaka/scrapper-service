@@ -5,6 +5,7 @@ from config import (
     DatabaseConfig,
     GRPCServerCongig,
     HTTPClientsConfig,
+    NotifyBotConfig,
     PollingConfig,
     RestServerConfig,
 )
@@ -85,6 +86,21 @@ class ConfigProvider(Provider):
         """
         try:
             config = PollingConfig()
+        except Exception as e:
+            logger.exception("Ошибка при загрузке конфигурации", error=str(e))
+            raise
+        return config
+
+    @provide(scope=Scope.APP)
+    def notify_bot_config(self) -> NotifyBotConfig:
+        """Создает и возвращает экземпляр конфигурации уведомлений бота.
+
+        Returns
+            NotifyBotConfig: объект с настройками уведомлений бота.
+
+        """
+        try:
+            config = NotifyBotConfig()
         except Exception as e:
             logger.exception("Ошибка при загрузке конфигурации", error=str(e))
             raise
