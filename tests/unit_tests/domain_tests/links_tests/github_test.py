@@ -7,4 +7,4 @@ def test_get_api_path() -> None:
 
     result = link.get_api_path()
 
-    assert result == "/octocat/Hello-World"
+    assert result == "repos/octocat/Hello-World"

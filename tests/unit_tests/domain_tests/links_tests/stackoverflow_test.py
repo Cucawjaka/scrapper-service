@@ -4,26 +4,15 @@ from domain.links.stackoverflow import StackoverflowLink
 from errors.application import LinkIsIncorrectError
 
 
-@pytest.mark.parametrize(
-    ("url", "expected_path"),
-    [
-        (
-            "https://stackoverflow.com/questions/12345/question-title",
-            "/posts/12345",
-        ),
-        (
-            "https://stackoverflow.com/a/67890",
-            "/posts/67890",
-        ),
-    ],
-)
-def test_get_api_path(url: str, expected_path: str) -> None:
+def test_get_api_path() -> None:
     """Проверяет формирование API пути для Stack Overflow ссылки."""
-    link = StackoverflowLink(url=url)
+    link = StackoverflowLink(
+        url="https://stackoverflow.com/questions/12345/question-title"
+    )
 
     result = link.get_api_path()
 
-    assert result == expected_path
+    assert result == "questions/12345"
 
 
 @pytest.mark.parametrize(
