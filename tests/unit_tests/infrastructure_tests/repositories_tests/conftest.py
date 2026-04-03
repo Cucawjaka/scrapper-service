@@ -1,9 +1,11 @@
 from datetime import UTC, datetime
+from itertools import count
 
 import pytest
 
 from application.dto.link import LinkDTO, LinkPollStateDTO
 from domain.links.github import GitHubLink
+from infrastructure.repositories import in_memory_storage
 from infrastructure.repositories.chat.in_memory import ChatInMemoryRepository
 from infrastructure.repositories.in_memory_storage import (
     chat_and_link_to_tags,
@@ -11,10 +13,14 @@ from infrastructure.repositories.in_memory_storage import (
     chats,
     link_to_chats,
     links,
+    outbox_messages,
     poll_state,
     registered_tags,
 )
 from infrastructure.repositories.link.in_memory import LinkInMemoryRepository
+from infrastructure.repositories.notification_outbox.in_memory import (
+    NotificationOutboxInMemoryRepository,
+)
 from infrastructure.repositories.tag.in_memory import TagInMemoryRepository
 
 
@@ -28,6 +34,18 @@ def clear_in_memory_storage() -> None:
     poll_state.clear()
     chat_and_link_to_tags.clear()
     registered_tags.clear()
+
+    outbox_messages.clear()
+    in_memory_storage.outbox_message_id_seq = count(start=1)
+    NotificationOutboxInMemoryRepository._outbox_message_id_seq = (
+        in_memory_storage.outbox_message_id_seq
+    )
+
+
+@pytest.fixture
+def notification_outbox_repository() -> NotificationOutboxInMemoryRepository:
+    """Создает экземпляр NotificationOutboxInMemoryRepository."""
+    return NotificationOutboxInMemoryRepository()
 
 
 @pytest.fixture
