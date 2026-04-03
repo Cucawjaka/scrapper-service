@@ -55,13 +55,19 @@ def client(
     link_to_chats.clear()
     poll_state.clear()
 
-    app_config = AppConfig(access_type="IN_MEMORY")
+    app_config = AppConfig(db_access_type="IN_MEMORY", bot_access_type="NETWORK")
 
     container = create_container(
         app_config=app_config, clients_provider=test_clients_provider
     )
-    polling_runner = mocker.AsyncMock()
-    app = create_app(polling_runner, container, test_mode=True)
+    polling_supervisor = mocker.AsyncMock()
+    notify_runner = mocker.AsyncMock()
+    app = create_app(
+        polling_supervisor=polling_supervisor,
+        notify_runner=notify_runner,
+        container=container,
+        test_mode=True,
+    )
 
     with TestClient(app) as test_client:
         yield test_client
