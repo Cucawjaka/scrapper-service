@@ -49,7 +49,8 @@ class LinkPollStateFactory:
             last_polled_at=current_time,
             next_poll_at=current_time
             + min(
-                previous_state.polls_without_update * self._config.base_poll_interval,
+                (previous_state.polls_without_update + 1)
+                * self._config.base_poll_interval,
                 self._config.max_poll_interval,
             ),
             polls_without_update=previous_state.polls_without_update + 1,

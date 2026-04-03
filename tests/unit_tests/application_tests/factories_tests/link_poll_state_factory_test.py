@@ -14,7 +14,11 @@ link = GitHubLink(url="github.com", id_=UUID("12345678-1234-5678-1234-5678123456
 @pytest.fixture
 def link_poll_state_factory() -> LinkPollStateFactory:
     """Создает фабрику состояний опроса ссылок."""
-    config = PollingConfig(batch_size=10, lease_time=timedelta(seconds=600))
+    config = PollingConfig(
+        batch_size=10,
+        lease_time=timedelta(seconds=600),
+        base_poll_interval=timedelta(seconds=600),
+    )
     return LinkPollStateFactory(config=config)
 
 
@@ -101,5 +105,5 @@ def test_next_state_without_update_with_linear_interval(
         last_updated_at=previous_state.last_updated_at,
     )
 
-    assert result.next_poll_at == current_time + timedelta(seconds=1200)
+    assert result.next_poll_at == current_time + timedelta(seconds=1800)
     assert result.polls_without_update == previous_state.polls_without_update + 1
