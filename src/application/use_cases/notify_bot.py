@@ -33,11 +33,12 @@ class NotifyBotUseCase:
 
     async def execute(self, context: RequestContextDTO) -> None:
         """Отправляет сообщения об обновленияхв bot service."""
-        notifications = (
-            await self._notification_outbox_repository.get_notifications_to_send(
-                batch_size=self._batch_size
+        async with self._uow:
+            notifications = (
+                await self._notification_outbox_repository.get_notifications_to_send(
+                    batch_size=self._batch_size
+                )
             )
-        )
 
         if not notifications:
             logger.info(
