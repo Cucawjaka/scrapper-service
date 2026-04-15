@@ -20,7 +20,7 @@ class BaseConfig(BaseSettings):
 class AppConfig(BaseConfig):
     """Класс с конфигурацией для приложения."""
 
-    test_mode: bool = Field(default=True)
+    test_mode: bool = Field(default=False)
     grpc_server_mode: bool = Field(default=False)
     grpc_client_mode: bool = Field(default=False)
     db_access_type: Literal["ORM", "SQL", "IN_MEMORY"] = Field(default="IN_MEMORY")
