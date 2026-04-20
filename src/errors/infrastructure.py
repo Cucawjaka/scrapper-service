@@ -6,4 +6,4 @@ class InfrastructureError(ProgramError):
 
 
 class TransactionAlreadyStartedError(InfrastructureError):
-    """Ошибка при попытке повторного открытия транзакйии."""
+    """Ошибка при попытке повторного открытия транзакции."""
