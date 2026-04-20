@@ -22,9 +22,10 @@ class AppConfig(BaseConfig):
 
     test_mode: bool = Field(default=False)
     grpc_server_mode: bool = Field(default=False)
-    grpc_client_mode: bool = Field(default=False)
     db_access_type: Literal["ORM", "SQL", "IN_MEMORY"] = Field(default="IN_MEMORY")
-    bot_access_type: Literal["NETWORK"] = Field(default="NETWORK")
+    bot_access_type: Literal["REST", "MESSAGE_QUEUE", "GRPC"] = Field(
+        default="MESSAGE_QUEUE"
+    )
 
 
 class RestServerConfig(BaseConfig):
@@ -79,10 +80,10 @@ class DatabaseConfig(BaseConfig):
 class PollingConfig(BaseConfig):
     """Класс с конфигурацией для сервиса, который будет опрашивать ссылки."""
 
-    batch_size: int = Field(default=10)
+    batch_size: int = Field(default=10, ge=1)
     lease_time: timedelta = Field(default=timedelta())
-    github_parallel_requests_limit: int = Field(default=10)
-    stackoverflow_parallel_requests_limit: int = Field(default=10)
+    github_parallel_requests_limit: int = Field(default=10, ge=1)
+    stackoverflow_parallel_requests_limit: int = Field(default=10, ge=1)
     base_poll_interval: timedelta = Field(default=timedelta(minutes=10))
     max_poll_interval: timedelta = Field(default=timedelta(hours=1))
 
@@ -109,6 +110,45 @@ class PollingConfig(BaseConfig):
 
 
 class NotifyBotConfig(BaseConfig):
-    """Класс с конфигурацией для сервиса, который будет отправлять уведомления боту."""
+    """Класс с конфигурацией для процесса отправки уведомления боту."""
 
     notify_bot_batch_size: int = Field(default=30)
+    kafka_notification_topic_name: str = Field(default="notification")
+
+
+class KafkaConfig(BaseConfig):
+    """Класс с конфигурацией для подключения к кафке."""
+
+    kafka_bootstrap_servers: str = Field(default=...)
+    replication_factor: int = Field(default=1)
+
+    @property
+    def producer_config(self) -> dict[str, str | bool]:
+        """Конфиг для подключения продьюсера к кафке."""
+        return {
+            "bootstrap.servers": self.kafka_bootstrap_servers,
+            "acks": "all",
+            "enable.idempotence": True,
+            "client.id": "scrapper-service",
+        }
+
+
+class SchemaRegistryConfig(BaseConfig):
+    """Класс с конфигурацией для подключения к schema registry."""
+
+    schema_registry_host: str = Field(default=...)
+    schema_registry_port: int = Field(default=...)
+
+    @property
+    def client_config(self) -> dict[str, str]:
+        """Конфиг для подключения к schema registry."""
+        return {
+            "url": f"http://{self.schema_registry_host}:{self.schema_registry_port}",
+        }
+
+
+class BaseApiUrlsConfig(BaseConfig):
+    """Класс, содержащий базовый url к поддерживаемым api."""
+
+    base_stackoverflow_api_url: str = Field(default="https://api.stackexchange.com/2.3")
+    base_github_api_url: str = Field(default="https://api.github.com")
