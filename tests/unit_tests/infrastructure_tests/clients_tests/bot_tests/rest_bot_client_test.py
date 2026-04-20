@@ -2,13 +2,14 @@ import httpx
 import pytest
 from pytest_mock import AsyncMockType, MockerFixture
 
-from application.dto.notification import LinkNotifyDTO
+from application.dto.notification import NotifyEventDTO
 from application.dto.request_context import RequestContextDTO
 from errors.application import IntegrationError
 from infrastructure.clients.bot.rest import RestBotClient
 from logger_config import TRACE_HEADER_NAME
 
-notify_dto = LinkNotifyDTO(
+notify_dto = NotifyEventDTO(
+    event_id=1,
     link_id="1",
     url="https://github.com/octocat/Hello-World",
     tg_chat_ids=[1, 2],
