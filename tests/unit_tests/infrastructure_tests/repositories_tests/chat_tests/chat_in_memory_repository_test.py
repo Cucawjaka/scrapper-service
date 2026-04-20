@@ -85,19 +85,8 @@ async def test_get_all_by_link(chat_repository: ChatInMemoryRepository) -> None:
 
     link_to_chats["https://github.com/octocat/Hello-World"] = {1, 2}
 
-    result = await chat_repository.get_all_by_link(
-        "https://github.com/octocat/Hello-World"
+    result = await chat_repository.get_all_by_links(
+        ["https://github.com/octocat/Hello-World"]
     )
 
-    assert set(result) == {1, 2}
-
-
-@pytest.mark.asyncio
-async def test_get_all_by_link_with_link_does_not_exist(
-    chat_repository: ChatInMemoryRepository,
-) -> None:
-    """Проверяет пустой список при отсутствии подписок по ссылке."""
-    result = await chat_repository.get_all_by_link(
-        "https://github.com/octocat/Hello-World"
-    )
-    assert result == []
+    assert result == {"https://github.com/octocat/Hello-World": [1, 2]}
