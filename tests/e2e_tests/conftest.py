@@ -6,9 +6,8 @@ from pathlib import Path
 import docker
 import httpx
 import pytest
-from testcontainers.core.container import DockerContainer
+from testcontainers.core.container import DockerContainer, LogMessageWaitStrategy
 from testcontainers.core.image import DockerImage
-from testcontainers.core.waiting_utils import wait_for_logs
 
 ROOT_PATH = Path(__file__).resolve().parents[2]
 
@@ -49,20 +48,18 @@ def url(image: DockerImage) -> Generator[str, None, None]:
         .with_exposed_ports(8001)
         .with_env("TEST_MODE", "true")
         .with_env("GRPC_SERVER_MODE", "false")
-        .with_env("GRPC_CLIENT_MODE", "false")
         .with_env("REST_SERVER_HOST", "0.0.0.0")  # noqa: S104
         .with_env("REST_SERVER_PORT", "8001")
         .with_env("BOT_REST_BASE_URL", "http://127.0.0.1:8000/")
         .with_env("BOT_GRPC_ENDPOINT", "127.0.0.2:50050")
         .with_env("GITHUB_TOKEN", "secret")
         .with_env("STACKOVERFLOW_TOKEN", "secret")
+        .waiting_for(LogMessageWaitStrategy("Uvicorn running"))
     )
 
     container.start()
 
     try:
-        wait_for_logs(container, "Uvicorn running", timeout=30)
-
         host = container.get_container_host_ip()
         port = container.get_exposed_port(8001)
         yield f"http://{host}:{port}"
