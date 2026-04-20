@@ -43,9 +43,24 @@ async def _run_worker(worker_id: int) -> None:
         runner.start(container)
         await stop_event.wait()
     finally:
-        with contextlib.suppress(NotImplementedError):
-            loop.remove_signal_handler(signal.SIGTERM)
+        try:
+            with contextlib.suppress(NotImplementedError):
+                loop.remove_signal_handler(signal.SIGTERM)
+        except Exception:
+            logger.exception(
+                "Ошибка при удалении обработчика SIGTERM", worker_id=worker_id
+            )
 
-        await runner.stop()
-        await container.close()
-        logger.info("Polling воркер остановлен", worker_id=worker_id)
+        try:
+            await runner.stop()
+        except Exception:
+            logger.exception("Ошибка при остановке поллинга", worker_id=worker_id)
+
+        try:
+            await container.close()
+        except Exception:
+            logger.exception(
+                ("Ошибка при закрытии IoC контейнера"), worker_id=worker_id
+            )
+
+        logger.info("Polling воркер успешно остановлен", worker_id=worker_id)

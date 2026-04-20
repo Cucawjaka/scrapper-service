@@ -29,21 +29,28 @@ class PollingSupervisor:
 
         self._processes.clear()
 
-        for worker_id in range(self._workers_count):
-            process = self._context.Process(
-                target=poller_worker,
-                kwargs={"worker_id": worker_id},
-                name=f"poller-worker-{worker_id}",
-                daemon=False,
-            )
-            process.start()
-            self._processes.append(process)
+        try:
+            for worker_id in range(self._workers_count):
+                process = self._context.Process(
+                    target=poller_worker,
+                    kwargs={"worker_id": worker_id},
+                    name=f"poller-worker-{worker_id}",
+                    daemon=False,
+                )
+                process.start()
+                self._processes.append(process)
 
-            logger.info(
-                "Запущен polling воркер",
-                worker_id=worker_id,
-                pid=process.pid,
+                logger.info(
+                    "Запущен polling воркер",
+                    worker_id=worker_id,
+                    pid=process.pid,
+                )
+        except Exception:
+            logger.exception(
+                "Ошибка при запуске polling воркеров, выполняется rollback"
             )
+            self.stop()
+            raise
 
     def stop(self) -> None:
         """Останавливает воркеров."""
@@ -57,7 +64,10 @@ class PollingSupervisor:
 
         for process in self._alive_processes():
             logger.warning("Воркер не завершился вовремя", pid=process.pid)
-            process.kill()
+            try:
+                process.kill()
+            except ProcessLookupError:
+                logger.info("Воркер уже завершен", pid=process.pid)
 
         self._join_all(timeout_seconds=self._shutdown_timeout_seconds)
         self._processes.clear()
