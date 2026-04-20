@@ -2,12 +2,15 @@ import structlog
 from dishka import Provider, Scope, provide
 
 from config import (
+    BaseApiUrlsConfig,
     DatabaseConfig,
     GRPCServerConfig,
     HTTPClientsConfig,
+    KafkaConfig,
     NotifyBotConfig,
     PollingConfig,
     RestServerConfig,
+    SchemaRegistryConfig,
 )
 
 logger = structlog.getLogger(__name__)
@@ -101,6 +104,51 @@ class ConfigProvider(Provider):
         """
         try:
             config = NotifyBotConfig()
+        except Exception as e:
+            logger.exception("Ошибка при загрузке конфигурации", error=str(e))
+            raise
+        return config
+
+    @provide(scope=Scope.APP)
+    def kafka_config(self) -> KafkaConfig:
+        """Создает и возвращает экземпляр конфигурации подключения к кафке.
+
+        Returns
+            KafkaConfig: объект с настройками подключения к кафке.
+
+        """
+        try:
+            config = KafkaConfig()
+        except Exception as e:
+            logger.exception("Ошибка при загрузке конфигурации", error=str(e))
+            raise
+        return config
+
+    @provide(scope=Scope.APP)
+    def schema_registry_config(self) -> SchemaRegistryConfig:
+        """Создает и возвращает экземпляр конфигурации подключения к schema registry.
+
+        Returns
+            SchemaRegistryConfig: объект с настройками подключения к schema registry.
+
+        """
+        try:
+            config = SchemaRegistryConfig()
+        except Exception as e:
+            logger.exception("Ошибка при загрузке конфигурации", error=str(e))
+            raise
+        return config
+
+    @provide(scope=Scope.APP)
+    def base_api_urls_config(self) -> BaseApiUrlsConfig:
+        """Создает и возвращает экземпляр, содержащий базовый url к поддерживаемым api.
+
+        Returns
+            BaseApiUrlsConfig: объект с настройками подключения к schema registry.
+
+        """
+        try:
+            config = BaseApiUrlsConfig()
         except Exception as e:
             logger.exception("Ошибка при загрузке конфигурации", error=str(e))
             raise

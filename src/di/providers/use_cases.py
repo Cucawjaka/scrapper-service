@@ -1,7 +1,7 @@
 from dishka import Provider, Scope, provide
 
 from application.factories.poll_state_factory import LinkPollStateFactory
-from application.interfaces.bot_sender import IBotSender
+from application.interfaces.clients.bot import IBotClient
 from application.interfaces.repositories.chat import IChatRepository
 from application.interfaces.repositories.link import ILinkRepository
 from application.interfaces.repositories.notification_outbox import (
@@ -147,7 +147,7 @@ class UseCasesProvider(Provider):
     def notify_bot_use_case(
         self,
         config: NotifyBotConfig,
-        bot_sender: IBotSender,
+        bot_client: IBotClient,
         notification_outbox_repository: INotificationOutboxRepository,
         uow: IUnitOfWork,
     ) -> NotifyBotUseCase:
@@ -155,6 +155,6 @@ class UseCasesProvider(Provider):
         return NotifyBotUseCase(
             batch_size=config.notify_bot_batch_size,
             uow=uow,
-            bot_sender=bot_sender,
+            bot_client=bot_client,
             notification_outbox_repository=notification_outbox_repository,
         )
