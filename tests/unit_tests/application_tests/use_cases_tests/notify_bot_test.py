@@ -33,7 +33,7 @@ async def test_execute(
     mocker: MockerFixture,
     notify_bot_use_case: NotifyBotUseCase,
     mock_notification_outbox_repository: AsyncMockType,
-    mock_bot_sender: AsyncMockType,
+    mock_bot_client: AsyncMockType,
     context: RequestContextDTO,
 ) -> None:
     """Проверяет отправку сообщений и обработку ошибок."""
@@ -74,7 +74,7 @@ async def test_execute(
     mock_notification_outbox_repository.get_notifications_to_send.return_value = (
         notifications
     )
-    mock_bot_sender.send_message.side_effect = [None, RuntimeError("send error")]
+    mock_bot_client.send_link_update.side_effect = [None, RuntimeError("send error")]
 
     await notify_bot_use_case.execute(context=context)
 

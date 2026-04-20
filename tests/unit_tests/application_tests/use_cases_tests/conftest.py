@@ -3,7 +3,7 @@ from pytest_mock import AsyncMockType, MockerFixture, MockType
 
 from application.dto.request_context import RequestContextDTO
 from application.factories.poll_state_factory import LinkPollStateFactory
-from application.interfaces.bot_sender import IBotSender
+from application.interfaces.clients.bot import IBotClient
 from application.interfaces.repositories.chat import IChatRepository
 from application.interfaces.repositories.link import ILinkRepository
 from application.interfaces.repositories.notification_outbox import (
@@ -178,21 +178,21 @@ def context() -> RequestContextDTO:
 
 
 @pytest.fixture
-def mock_bot_sender(mocker: MockerFixture) -> AsyncMockType:
-    """Создает мок интерфейса IBotSender."""
-    return mocker.AsyncMock(spec=IBotSender)
+def mock_bot_client(mocker: MockerFixture) -> AsyncMockType:
+    """Создает мок интерфейса IBotClient."""
+    return mocker.AsyncMock(spec=IBotClient)
 
 
 @pytest.fixture
 def notify_bot_use_case(
     mock_notification_outbox_repository: AsyncMockType,
-    mock_bot_sender: AsyncMockType,
+    mock_bot_client: AsyncMockType,
     mock_uow: AsyncMockType,
 ) -> NotifyBotUseCase:
     """Создает экземпляр NotifyBotUseCase."""
     return NotifyBotUseCase(
         batch_size=10,
         notification_outbox_repository=mock_notification_outbox_repository,
-        bot_sender=mock_bot_sender,
+        bot_client=mock_bot_client,
         uow=mock_uow,
     )
