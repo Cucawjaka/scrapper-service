@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import TypedDict
 
 from application.dto.poll import EventDTO
 from domain.links.abstract import AbstractLink
@@ -36,3 +37,25 @@ class LinkNotifyDTO:
             "tg_chat_ids": self.tg_chat_ids,
             "description": self.description,
         }
+
+
+class NotifyEventPayload(TypedDict):
+    """Класс для описания типов полей в сообщении."""
+
+    event_id: int
+    id: str
+    url: str
+    description: str
+    tgChatIds: list[int]
+    trace_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class NotifyEventDTO:
+    """DTO для хранения информации о событии обновления ссылки."""
+
+    event_id: int
+    link_id: str
+    url: str
+    tg_chat_ids: list[int]
+    description: str = field(default="Получено обновление по ссылке")
