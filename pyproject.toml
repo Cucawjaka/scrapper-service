@@ -92,7 +92,7 @@ requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"
 
 [tool.pytest.ini_options]
-pythonpath = ["./src"]
+pythonpath = ["./src", "./tests"]
 filterwarnings = [
     "ignore:`dishka.integrations.starlette` will be removed in `dishka==2.0`:DeprecationWarning",
 ]
