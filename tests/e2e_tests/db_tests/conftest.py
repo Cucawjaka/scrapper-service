@@ -8,10 +8,9 @@ import pytest
 import pytest_asyncio
 from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
-from testcontainers.core.container import DockerContainer
+from testcontainers.core.container import DockerContainer, LogMessageWaitStrategy
 from testcontainers.core.image import DockerImage
 from testcontainers.core.network import Network
-from testcontainers.core.waiting_utils import wait_for_logs
 from testcontainers.postgres import PostgresContainer
 
 from application.factories.link import LinkFactory
@@ -59,15 +58,14 @@ def config(network: Network) -> Generator[DatabaseConfig, None, None]:
         )
         .with_network(network=network)
         .with_network_aliases("test")
+        .waiting_for(
+            LogMessageWaitStrategy("database system is ready to accept connections")
+        )
     )
 
     container.start()
 
     try:
-        wait_for_logs(
-            container, "database system is ready to accept connections", timeout=30
-        )
-
         host = container.get_container_host_ip()
         port = container.get_exposed_port(5432)
         yield DatabaseConfig(
@@ -147,8 +145,9 @@ async def session(
         try:
             yield session
         finally:
+            if transaction.is_active:
+                await transaction.rollback()
             await session.close()
-            await transaction.rollback()
 
 
 @pytest.fixture

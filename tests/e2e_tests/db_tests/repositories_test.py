@@ -114,7 +114,7 @@ async def test_delete_with_error(
 @pytest.mark.db_test
 @pytest.mark.parametrize("access_type", ["orm", "sql"], indirect=True)
 @pytest.mark.asyncio
-async def test_get_all_by_link(
+async def test_get_all_by_links(
     chat_repository: IChatRepository,
     link_repository: ILinkRepository,
     tag_repository: ITagRepository,
@@ -127,7 +127,9 @@ async def test_get_all_by_link(
     await tag_repository.add_many(tags=tags)
     await link_repository.add(link=link_dto, poll_state=poll_state)
 
-    assert await chat_repository.get_all_by_link(link_url=link.url) == [chat_id]
+    assert await chat_repository.get_all_by_links(link_urls=[link.url]) == {
+        link.url: [chat_id]
+    }
 
 
 @pytest.mark.db_test
