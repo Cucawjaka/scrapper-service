@@ -1,10 +1,11 @@
 import asyncio
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import structlog
 
+from application.dto.notification import NotifyEventDTO
 from application.dto.request_context import RequestContextDTO
-from application.interfaces.bot_sender import IBotSender
+from application.interfaces.clients.bot import IBotClient
 from application.interfaces.repositories.notification_outbox import (
     INotificationOutboxRepository,
 )
@@ -23,12 +24,12 @@ class NotifyBotUseCase:
         self,
         batch_size: int,
         notification_outbox_repository: INotificationOutboxRepository,
-        bot_sender: IBotSender,
+        bot_client: IBotClient,
         uow: IUnitOfWork,
     ) -> None:
         self._batch_size = batch_size
         self._notification_outbox_repository = notification_outbox_repository
-        self._bot_sender = bot_sender
+        self._bot_client = bot_client
         self._uow = uow
 
     async def execute(self, context: RequestContextDTO) -> None:
@@ -48,8 +49,14 @@ class NotifyBotUseCase:
             return
 
         tasks: list[Coroutine[Any, Any, None]] = [
-            self._bot_sender.send_message(
-                payload=notification.payload,
+            self._bot_client.send_link_update(
+                notify_dto=NotifyEventDTO(
+                    event_id=notification.id,
+                    link_id=cast(str, notification.payload["link_id"]),
+                    url=cast(str, notification.payload["url"]),
+                    tg_chat_ids=cast(list[int], notification.payload["tg_chat_ids"]),
+                    description=cast(str, notification.payload["description"]),
+                ),
                 context=context,
             )
             for notification in notifications
