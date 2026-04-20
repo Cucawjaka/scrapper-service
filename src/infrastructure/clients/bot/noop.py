@@ -1,4 +1,4 @@
-from application.dto.notification import LinkNotifyDTO
+from application.dto.notification import NotifyEventDTO
 from application.dto.request_context import RequestContextDTO
 
 
@@ -7,7 +7,7 @@ class NoopBotClient:
 
     async def send_link_update(
         self,
-        notify_dto: LinkNotifyDTO,  # noqa: ARG002
+        notify_dto: NotifyEventDTO,  # noqa: ARG002
         context: RequestContextDTO,  # noqa: ARG002
     ) -> None:
         """Отправляет информацию о получении уведомления по ссылке.

@@ -1,6 +1,6 @@
 import httpx
 
-from application.dto.notification import LinkNotifyDTO
+from application.dto.notification import NotifyEventDTO
 from application.dto.request_context import RequestContextDTO
 from errors.application import IntegrationError
 from logger_config import TRACE_HEADER_NAME
@@ -13,7 +13,7 @@ class RestBotClient:
         self._client = client
 
     async def send_link_update(
-        self, notify_dto: LinkNotifyDTO, context: RequestContextDTO
+        self, notify_dto: NotifyEventDTO, context: RequestContextDTO
     ) -> None:
         """Отправляет информацию о получении уведомления по ссылке.
 

@@ -2,7 +2,7 @@ import grpc
 
 import infrastructure.grpc.protos.bot_service.bot_service_pb2 as pb2
 import infrastructure.grpc.protos.bot_service.bot_service_pb2_grpc as pb2_grpc
-from application.dto.notification import LinkNotifyDTO
+from application.dto.notification import NotifyEventDTO
 from application.dto.request_context import RequestContextDTO
 from errors.application import IntegrationError
 from infrastructure.schemas.schemas import ApiErrorResponse
@@ -16,7 +16,7 @@ class GRPCBotClient:
         self._client = client
 
     async def send_link_update(
-        self, notify_dto: LinkNotifyDTO, context: RequestContextDTO
+        self, notify_dto: NotifyEventDTO, context: RequestContextDTO
     ) -> None:
         """Отправляет информацию о получении уведомления по ссылке.
 
