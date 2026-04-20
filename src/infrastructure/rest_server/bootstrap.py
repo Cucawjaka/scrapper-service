@@ -62,33 +62,48 @@ def create_lifespan(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:  # noqa: ARG001
-        if not test_mode:
-            polling_supervisor.start()
-            notify_runner.start(container=container)
-
-        if grpc_mode:
-            grpc_config = await container.get(GRPCServerConfig)
-            grpc_server = create_server(
-                container=container, grpc_endpoint=grpc_config.grpc_server_endpoint
-            )
-
-            await grpc_server.start()
-            logger.info(
-                "gRPC сервер запущен", endpoint=grpc_config.grpc_server_endpoint
-            )
+        grpc_server = None
 
         try:
+            if not test_mode:
+                polling_supervisor.start()
+                notify_runner.start(container=container)
+
+            if grpc_mode:
+                grpc_config = await container.get(GRPCServerConfig)
+                grpc_server = create_server(
+                    container=container, grpc_endpoint=grpc_config.grpc_server_endpoint
+                )
+
+                await grpc_server.start()
+                logger.info(
+                    "gRPC сервер запущен", endpoint=grpc_config.grpc_server_endpoint
+                )
+
             yield
         finally:
             if not test_mode:
-                await notify_runner.stop()
-                await asyncio.to_thread(polling_supervisor.stop)
+                try:
+                    await notify_runner.stop()
+                except Exception:
+                    logger.exception("Ошибка при остановке notify_runner")
 
-            if grpc_mode:
-                await grpc_server.stop(None)
-                logger.info("gRPC сервер остановлен")
+                try:
+                    await asyncio.to_thread(polling_supervisor.stop)
+                except Exception:
+                    logger.exception("Ошибка при остановке polling_supervisor")
 
-            await container.close()
+            if grpc_mode and grpc_server is not None:
+                try:
+                    await grpc_server.stop(None)
+                    logger.info("gRPC сервер остановлен")
+                except Exception:
+                    logger.exception("Ошибка при остановке gRPC сервера")
+
+            try:
+                await container.close()
+            except Exception:
+                logger.exception("Ошибка при закрытии IoC контейнера")
 
     return lifespan
 

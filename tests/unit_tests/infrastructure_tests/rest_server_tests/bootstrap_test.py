@@ -45,20 +45,61 @@ async def test_create_lifespan_in_test_mode(mocker: MockerFixture) -> None:
 def test_lifespan(mocker: MockerFixture) -> None:
     """Проверяет корректную работу lifespan событий."""
     container = mocker.Mock(spec=AsyncContainer)
+
+    grpc_config = mocker.Mock()
+    grpc_config.grpc_server_endpoint = "127.0.0.1:50051"
+    container.get = mocker.AsyncMock(return_value=grpc_config)
+
     polling_supervisor = mocker.Mock()
 
     notify_runner = mocker.Mock()
     notify_runner.stop = mocker.AsyncMock()
 
-    request_container = mocker.AsyncMock()
+    grpc_server = mocker.AsyncMock()
 
-    container_cm = mocker.AsyncMock()
-    container_cm.__aenter__.return_value = request_container
-    container_cm.__aexit__.return_value = None
+    mocker.patch(
+        "infrastructure.rest_server.bootstrap.create_server",
+        return_value=grpc_server,
+    )
 
-    container.return_value = container_cm
+    app = create_app(polling_supervisor, notify_runner, container, grpc_mode=True)
 
-    app = create_app(polling_supervisor, notify_runner, container)
+    with TestClient(app):
+        polling_supervisor.start.assert_called_once()
+        notify_runner.start.assert_called_once_with(container=container)
+        grpc_server.start.assert_awaited_once()
+
+    polling_supervisor.stop.assert_called_once()
+    notify_runner.stop.assert_awaited_once()
+    grpc_server.stop.assert_awaited_once()
+    container.close.assert_awaited_once()
+
+
+def test_lifespan_with_errors(mocker: MockerFixture) -> None:
+    """Проверяет обработку ошибок в lifespan."""
+    container = mocker.Mock(spec=AsyncContainer)
+
+    grpc_config = mocker.Mock()
+    grpc_config.grpc_server_endpoint = "127.0.0.1:50051"
+    container.get = mocker.AsyncMock(return_value=grpc_config)
+
+    polling_supervisor = mocker.Mock()
+
+    notify_runner = mocker.Mock()
+    notify_runner.stop.side_effect = RuntimeError("test")
+
+    grpc_server = mocker.AsyncMock()
+
+    mocker.patch(
+        "infrastructure.rest_server.bootstrap.create_server",
+        return_value=grpc_server,
+    )
+
+    polling_supervisor.stop.side_effect = RuntimeError("test")
+    container.close.side_effect = RuntimeError("test")
+    grpc_server.stop.side_effect = RuntimeError("test")
+
+    app = create_app(polling_supervisor, notify_runner, container, grpc_mode=True)
 
     with TestClient(app) as _:
         polling_supervisor.start.assert_called_once()
