@@ -1,4 +1,6 @@
 import uuid
+from collections import defaultdict
+from collections.abc import Iterable
 
 import asyncpg
 
@@ -93,14 +95,14 @@ class ChatSQLRepository:
         else:
             return row is not None
 
-    async def get_all_by_link(self, link_url: str) -> list[int]:
-        """Получает все чаты, связанные с указанной ссылкой.
+    async def get_all_by_links(self, link_urls: Iterable[str]) -> dict[str, list[int]]:
+        """Получает все чаты, связанные с указанными ссылками.
 
         Args:
-            link_url (str): URL ссылки
+            link_urls (list[str]): список URL ссылкок
 
         Returns:
-            list[int]: список чатов, связанных с ссылкой
+            dict[str, list[int]]: словарь из списка чатов, связанных с ссылками
 
         Raises:
             LinkDoesNotExistError: при попытке получения чатов по несуществующей ссылке
@@ -109,13 +111,19 @@ class ChatSQLRepository:
         try:
             rows: list[asyncpg.Record] = await self._connection.fetch(
                 """
-                    SELECT chat_id
+                    SELECT link_url, chat_id
                     FROM subscriptions
-                    WHERE link_url = $1
+                    WHERE link_url = ANY($1)
                 """,
-                link_url,
+                list(link_urls),
             )
-            return [row["chat_id"] for row in rows]
+            link_to_chat_ids: dict[str, list[int]] = defaultdict(list)
+
+            for row in rows:
+                link_to_chat_ids[row["link_url"]].append(row["chat_id"])
+
         except asyncpg.PostgresError as e:
             msg = f"Ошибка при работе с базой данных {e}"
             raise IntegrationError(msg=msg) from e
+        else:
+            return link_to_chat_ids

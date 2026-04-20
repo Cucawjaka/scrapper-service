@@ -1,4 +1,6 @@
 import uuid
+from collections import defaultdict
+from collections.abc import Iterable
 from typing import Any, cast
 
 from sqlalchemy import CursorResult, delete, select
@@ -100,28 +102,35 @@ class ChatORMRepository:
         else:
             return chat is not None
 
-    async def get_all_by_link(self, link_url: str) -> list[int]:
-        """Получает все чаты, связанные с указанной ссылкой.
+    async def get_all_by_links(self, link_urls: Iterable[str]) -> dict[str, list[int]]:
+        """Получает все чаты, связанные с указанными ссылками.
 
         Args:
-            link_url (str): URL ссылки
+            link_urls (list[str]): список URL ссылкок
 
         Returns:
-            list[int]: список чатов, связанных с ссылкой
+            dict[str, list[int]]: словарь из списка чатов, связанных с ссылками
 
         Raises:
-            LinkDoesNotExistError: при попытке получения чатов по несуществующей ссылке
             IntegrationError: при ошибках интеграции с внешними сервисами
 
         """
         try:
-            stmt = (
-                select(SubscriptionModel)
-                .where(SubscriptionModel.link_url == link_url)
-                .with_only_columns(SubscriptionModel.chat_id)
-            )
+            stmt = select(
+                SubscriptionModel.link_url,
+                SubscriptionModel.chat_id,
+            ).where(SubscriptionModel.link_url.in_(link_urls))
+
             result = await self._session.execute(stmt)
-            return list(result.scalars().all())
+            rows = result.all()
+
+            link_to_chat_ids: dict[str, list[int]] = defaultdict(list)
+
+            for link_url, chat_id in rows:
+                link_to_chat_ids[link_url].append(chat_id)
+
         except SQLAlchemyError as e:
             msg = f"Ошибка при работе с базой данных {e}"
             raise IntegrationError(msg=msg) from e
+        else:
+            return link_to_chat_ids

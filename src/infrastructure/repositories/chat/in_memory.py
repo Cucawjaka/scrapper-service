@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Iterable
 from typing import ClassVar
 
 from application.dto.chat import ChatDTO
@@ -82,16 +83,22 @@ class ChatInMemoryRepository:
         """
         return chat_id in self._chats
 
-    async def get_all_by_link(self, link_url: str) -> list[int]:
-        """Получает все чаты, связанные с указанной ссылкой.
-
-        Метод асинхронный для соответствия интерфейсу IChatRepository
+    async def get_all_by_links(self, link_urls: Iterable[str]) -> dict[str, list[int]]:
+        """Получает все чаты, связанные с указанными ссылками.
 
         Args:
-            link_url (str): URL ссылки
+            link_urls (list[str]): список URL ссылкок
 
         Returns:
-            list[int]: список чатов, связанных с ссылкой
+            dict[str, list[int]]: словарь из списка чатов, связанных с ссылками
+
+        Raises:
+            IntegrationError: при ошибках интеграции с внешними сервисами
 
         """
-        return sorted(self._link_to_chats.get(link_url, set()))
+        link_to_chat_ids: dict[str, list[int]] = {}
+
+        for link_url in link_urls:
+            link_to_chat_ids[link_url] = list(self._link_to_chats.get(link_url, []))
+
+        return link_to_chat_ids
