@@ -99,7 +99,8 @@ filterwarnings = [
 markers = [
     "e2e: end-to-end tests against dockerized service",
     "db_test: test database operations in testcontainer",
-    "kafka_test: test kafka operations in testcontainer"
+    "kafka_test: test kafka operations in testcontainer",
+    "scrapper_kafka_bot: integration tests between two services"
 ]
 
 [tool.mypy]
