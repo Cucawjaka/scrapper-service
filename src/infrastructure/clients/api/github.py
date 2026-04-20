@@ -16,8 +16,6 @@ from errors.application import (
     LinkIsNotSupportedError,
 )
 
-GITHUB_API_URL = "https://api.github.com"
-
 LAST_UPDATED_FIELD_NAME = "updated_at"
 CREATED_AT_FIELD_NAME = "created_at"
 

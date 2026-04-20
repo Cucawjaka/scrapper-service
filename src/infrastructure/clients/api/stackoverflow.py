@@ -12,7 +12,6 @@ from application.dto.poll import (
 from domain.links.stackoverflow import StackoverflowLink
 from errors.application import IntegrationError, LinkIsNotSupportedError
 
-STACKOVERFLOW_API_URL = "https://api.stackexchange.com/2.3"
 FROMDATE_PARAM_NAME = "fromdate"
 TODATE_PARAM_NAME = "todate"
 
