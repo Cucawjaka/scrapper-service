@@ -46,7 +46,7 @@ Run linters and tests:
       poetry run black --check .
       poetry run ruff check --output-format=github --target-version=py312
       poetry run pytest tests --dead-fixtures --dup-fixtures
-      poetry run pytest tests -m "not e2e and not db_test"
+      poetry run pytest tests -m "not e2e and not db_test and not kafka_test and not scrapper_kafka_bot"
 
 Run e2e tests:
   stage: e2e_tests
@@ -133,4 +133,4 @@ Run kafka tests:
       echo "$CI_JOB_TOKEN" | docker login gitlab.education.tbank.ru:443 -u gitlab-ci-token --password-stdin
   script:
     - |
-      poetry run pytest tests -m "kafka_tests"
+      poetry run pytest tests -m "kafka_test"
