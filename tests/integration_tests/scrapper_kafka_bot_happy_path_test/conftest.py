@@ -9,13 +9,14 @@ import docker
 import httpx
 import pytest
 import pytest_asyncio
-from setup.db import add_link
-from setup.github import setup_github_mock
-from setup.telegram import setup_telegram_mock
 from testcontainers.compose import DockerCompose
 
 from application.dto.link import LinkDTO, LinkPollStateDTO
 from domain.links.github import GitHubLink
+
+from .setup.db import add_link
+from .setup.github import setup_github_mock
+from .setup.telegram import setup_telegram_mock
 
 MOCK_TELEGRAM_STATUS_URL = "http://localhost:18080/mockserver/status"
 MOCK_GITHUB_STATUS_URL = "http://localhost:18081/mockserver/status"

@@ -226,7 +226,10 @@ def bot_client(
 
 
 @pytest.fixture
-def admin_client(kafka_config: KafkaConfig, apply_migrations: None) -> AdminClient:  # noqa: ARG001
+def admin_client(
+    kafka_config: KafkaConfig,
+    apply_migrations: None,  # noqa: ARG001
+) -> AdminClient:
     """Создает клиента для проверки миграций."""
     return AdminClient(
         {

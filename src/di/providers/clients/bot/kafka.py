@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator
 from pathlib import Path
+from typing import cast
 
 from confluent_kafka.aio import AIOProducer
 from confluent_kafka.schema_registry import AsyncSchemaRegistryClient
@@ -51,9 +52,12 @@ class KafkaClientsProvider(Provider):
         kafka_notification_schema: str,
     ) -> AsyncAvroSerializer:
         """Создает класс для сериализации сообщений в avro."""
-        return await AsyncAvroSerializer(
-            schema_registry_client=schema_registry_client,  # type: ignore  # noqa: PGH003
-            schema_str=kafka_notification_schema,  # type: ignore  # noqa: PGH003
+        return cast(
+            AsyncAvroSerializer,
+            await AsyncAvroSerializer(
+                schema_registry_client=schema_registry_client,
+                schema_str=kafka_notification_schema,
+            ),
         )
 
     @provide(scope=Scope.APP)

@@ -30,10 +30,10 @@ class NotificationBuilderService:
 
         """
         url_to_link_poll_result_dto = {link.link.url: link for link in links}
-        link_to_chat_ids: dict[
-            str, list[int]
-        ] = await self._chat_repository.get_all_by_links(
-            link_urls=url_to_link_poll_result_dto.keys()
+        link_to_chat_ids: dict[str, list[int]] = (
+            await self._chat_repository.get_all_by_links(
+                link_urls=url_to_link_poll_result_dto.keys()
+            )
         )
 
         return [
