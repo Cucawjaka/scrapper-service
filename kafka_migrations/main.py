@@ -60,6 +60,8 @@ def create_notification_topics() -> None:
             },
         )
 
+    if not topics:
+        return
     futures = admin.create_topics(list(topics.values()))
 
     for name in topics:
