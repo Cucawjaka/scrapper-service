@@ -104,3 +104,38 @@ poetry run python3 -m main
 - `cleanup.policy = delete`. Так как топик хранит сообщения об ошибках, которые перестают быть актуальными после обработки
 - `retention.ms = 31 день`. Необходимо долго хранить информацию об ошибках для анализа и исправления
 - `replication_factor = 3`. Так как кластер состоит из 3 брокеров
+
+## Нагрузочное тестирование
+
+### Запуск тестов
+
+- без кэширования
+
+```bash
+docker compose -p linktracker-test-no-cache -f compose/docker-compose.no-cache.yml up --build -d && \
+docker compose -p linktracker-test-no-cache -f compose/docker-compose.no-cache.yml wait k6 --down-project
+```
+
+- с кэшированием в Valkey
+
+```bash
+docker compose -p linktracker-test-server-cache -f compose/docker-compose.server-cache.yml up --build -d && \
+docker compose -p linktracker-test-server-cache -f compose/docker-compose.server-cache.yml wait k6 --down-project
+```
+
+### Отчеты
+
+- [Без кэширования, 8 виртуальных пользователей](tests/performance_tests/results/no-cache-8.json)
+- [Без кэширования, 16 виртуальных пользователей](tests/performance_tests/results/no-cache-16.json)
+
+- [С кэшированием в Valkey, 8 виртуальных пользователей](tests/performance_tests/results/server-cache-8.json)
+- [С кэшированием в Valkey, 16 виртуальных пользователей](tests/performance_tests/results/server-cache-16.json)
+
+
+### Анализ отчетов
+
+При 8 виртуальных пользователях видно, что добавление кэша значительно улучшает среднее и p50 время ответа при чтении ссылок, однако p99 изменяется незначительно, так как такие запросы, скорее всего, тоже ходят в базу данных. Также увеличивается rps на добавление ссылок, за счет снижения нагрузки на чтение с базы данных, однако время выполнения /post запросов возрастает, так как появляется необходимость инвалидировать кэш
+
+При 16 пользователях, время ответа сервиса увеличивается по сравнению с временем при меньшем количестве пользователей, но 500 ошибки не появляются. Добавление кэша аналогично улучшает время ответа, особенно заметно более сильное снижение p99
+
+Таким образом, добавление кэширования ускоряет операции чтения, но при этом замедляет операции записи
