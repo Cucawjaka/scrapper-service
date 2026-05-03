@@ -3,6 +3,7 @@ from dishka import Provider, Scope, provide
 
 from config import (
     BaseApiUrlsConfig,
+    CacheConfig,
     DatabaseConfig,
     GRPCServerConfig,
     HTTPClientsConfig,
@@ -149,6 +150,21 @@ class ConfigProvider(Provider):
         """
         try:
             config = BaseApiUrlsConfig()
+        except Exception as e:
+            logger.exception("Ошибка при загрузке конфигурации", error=str(e))
+            raise
+        return config
+
+    @provide(scope=Scope.APP)
+    def cache_config(self) -> CacheConfig:
+        """Создает и возвращает экземпляр, содержащий настройки подключения к кэшу.
+
+        Returns
+            CacheConfig: объект с настройками подключения к valkey.
+
+        """
+        try:
+            config = CacheConfig()
         except Exception as e:
             logger.exception("Ошибка при загрузке конфигурации", error=str(e))
             raise
