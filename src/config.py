@@ -26,6 +26,7 @@ class AppConfig(BaseConfig):
     bot_access_type: Literal["REST", "MESSAGE_QUEUE", "GRPC"] = Field(
         default="MESSAGE_QUEUE"
     )
+    cache_mode: bool = Field(default=False)
 
 
 class RestServerConfig(BaseConfig):
@@ -152,3 +153,23 @@ class BaseApiUrlsConfig(BaseConfig):
 
     base_stackoverflow_api_url: str = Field(default="https://api.stackexchange.com/2.3")
     base_github_api_url: str = Field(default="https://api.github.com")
+
+
+class CacheConfig(BaseConfig):
+    """Класс с конфигурацией для кэша."""
+
+    valkey_cluster_nodes: str = Field(default="valkey1:6379")
+    valkey_password: SecretStr = Field(default=...)
+    valkey_request_timeout_ms: int = Field(default=500, ge=1)
+    valkey_list_links_ttl_seconds: int = Field(default=3600, ge=1)
+
+    @property
+    def node_addresses(self) -> list[tuple[str, int]]:
+        """Возвращает список адресов узлов кэша."""
+        result: list[tuple[str, int]] = []
+
+        for raw_node in self.valkey_cluster_nodes.split(","):
+            host, port = raw_node.strip().split(":", 1)
+            result.append((host, int(port)))
+
+        return result
