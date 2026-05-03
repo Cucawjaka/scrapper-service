@@ -36,8 +36,6 @@ services:
     image: confluentinc/cp-kafka:7.6.0
     hostname: kafka1
     container_name: kafka1
-    ports:
-      - 127.0.0.2:9091:9094
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: "broker,controller"
@@ -73,8 +71,6 @@ services:
     image: confluentinc/cp-kafka:7.6.0
     hostname: kafka2
     container_name: kafka2
-    ports:
-      - 127.0.0.2:9092:9094
     environment:
       KAFKA_NODE_ID: 2
       KAFKA_PROCESS_ROLES: "broker,controller"
@@ -110,8 +106,6 @@ services:
     image: confluentinc/cp-kafka:7.6.0
     hostname: kafka3
     container_name: kafka3
-    ports:
-      - 127.0.0.2:9093:9094
     environment:
       KAFKA_NODE_ID: 3
       KAFKA_PROCESS_ROLES: "broker,controller"
@@ -173,8 +167,6 @@ services:
         condition: service_healthy
       kafka-migrations:
         condition: service_completed_successfully
-    ports:
-      - "127.0.0.2:8081:${SCHEMA_REGISTRY_PORT}"
     environment:
       SCHEMA_REGISTRY_HOST_NAME: schema-registry
       SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: PLAINTEXT://kafka1:9092,PLAINTEXT://kafka2:9092,PLAINTEXT://kafka3:9092
@@ -192,6 +184,67 @@ services:
       retries: 3
       start_period: 15s
 
+# в докер хабе нету нормальных образов: https://hub.docker.com/r/bitnami/valkey-cluster/tags, поэтому используется bitnamilegacy/valkey-cluster
+  valkey1:
+    image: docker.io/bitnamilegacy/valkey-cluster:8.1.3-debian-12-r3
+    volumes:
+      - valkey1_data:/bitnami/valkey/data
+    environment:
+      - VALKEY_PASSWORD=${VALKEY_PASSWORD}
+      - VALKEY_NODES=valkey1 valkey2 valkey3
+      - VALKEY_EXTRA_FLAGS=--maxmemory 256mb --maxmemory-policy allkeys-lru
+    networks:
+      - scrapper
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli -a \"$${VALKEY_PASSWORD}\" cluster info | grep 'cluster_state:ok'"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 60s
+    restart: unless-stopped
+
+  valkey2:
+    image: docker.io/bitnamilegacy/valkey-cluster:8.1.3-debian-12-r3
+    volumes:
+      - valkey2_data:/bitnami/valkey/data
+    environment:
+      - VALKEY_PASSWORD=${VALKEY_PASSWORD}
+      - VALKEY_NODES=valkey1 valkey2 valkey3
+      - VALKEY_EXTRA_FLAGS=--maxmemory 256mb --maxmemory-policy allkeys-lru
+    networks:
+      - scrapper
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli -a \"$${VALKEY_PASSWORD}\" cluster info | grep 'cluster_state:ok'"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 60s
+    restart: unless-stopped
+
+  valkey3:
+    image: docker.io/bitnamilegacy/valkey-cluster:8.1.3-debian-12-r3 
+    volumes:
+      - valkey3_data:/bitnami/valkey/data
+    depends_on:
+      - valkey1
+      - valkey2
+    environment:
+      - VALKEY_PASSWORD=${VALKEY_PASSWORD}
+      - VALKEY_NODES=valkey1 valkey2 valkey3
+      - REDISCLI_AUTH=${VALKEY_PASSWORD}
+      - VALKEY_CLUSTER_REPLICAS=0 
+      - VALKEY_CLUSTER_CREATOR=yes
+      - VALKEY_EXTRA_FLAGS=--maxmemory 256mb --maxmemory-policy allkeys-lru
+    networks:
+      - scrapper
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli -a \"$${VALKEY_PASSWORD}\" cluster info | grep 'cluster_state:ok'"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 60s
+    restart: unless-stopped
+
   application:
     build:
       context: .
@@ -202,6 +255,12 @@ services:
       migrations:
         condition: service_completed_successfully
       schema-registry:
+        condition: service_healthy
+      valkey1:
+        condition: service_healthy
+      valkey2:
+        condition: service_healthy
+      valkey3:
         condition: service_healthy
     env_file:
       - .env
@@ -214,6 +273,9 @@ volumes:
   kafka1_data:
   kafka2_data:
   kafka3_data:
+  valkey1_data:
+  valkey2_data:
+  valkey3_data:
 
 networks:
   backend:
