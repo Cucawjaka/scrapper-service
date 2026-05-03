@@ -19,6 +19,8 @@ asyncpg = "^0.31.0"
 sqlalchemy = {extras = ["asyncio"], version = "^2.0.48"}
 alembic = "^1.18.4"
 confluent-kafka = {extras = ["avro", "schemaregistry"], version = "^2.14.0"}
+tenacity = "^9.1.4"
+valkey-glide = "^2.3.1"
 
 
 [tool.poetry.group.dev.dependencies]
@@ -100,7 +102,8 @@ markers = [
     "e2e: end-to-end tests against dockerized service",
     "db_test: test database operations in testcontainer",
     "kafka_test: test kafka operations in testcontainer",
-    "scrapper_kafka_bot: integration tests between two services"
+    "scrapper_kafka_bot: integration tests between two services",
+    "cache_test: test cache operations in testcontainer"
 ]
 
 [tool.mypy]
