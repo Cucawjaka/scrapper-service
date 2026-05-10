@@ -172,7 +172,9 @@ def client(
         test_mode=True,
         grpc_server_mode=False,
         cache_mode=True,
+        limiter_mode=False,
     )
+    rest_server_config = mocker.Mock()
 
     container = create_container(
         app_config=app_config,
@@ -184,7 +186,8 @@ def client(
         polling_supervisor=polling_supervisor,
         notify_runner=notify_runner,
         container=container,
-        test_mode=True,
+        app_config=app_config,
+        rest_server_config=rest_server_config,
     )
 
     with TestClient(app) as test_client:

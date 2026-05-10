@@ -37,8 +37,8 @@ def main() -> None:
         polling_supervisor=polling_supervisor,
         notify_runner=notify_runner,
         container=container,
-        test_mode=app_config.test_mode,
-        grpc_mode=app_config.grpc_server_mode,
+        app_config=app_config,
+        rest_server_config=rest_server_config,
     )
 
     uvicorn.run(
