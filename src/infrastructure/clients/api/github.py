@@ -1,8 +1,8 @@
-import asyncio
 from datetime import datetime
 from typing import Any
 
 import httpx
+import structlog
 
 from application.dto.poll import (
     GithubAPIContentDTO,
@@ -15,6 +15,10 @@ from errors.application import (
     LinkIsIncorrectError,
     LinkIsNotSupportedError,
 )
+from errors.infrastructure import RetryableHTTPError
+from infrastructure.clients.api.protected_http_client import ProtectedHTTPClient
+
+logger = structlog.get_logger()
 
 LAST_UPDATED_FIELD_NAME = "updated_at"
 CREATED_AT_FIELD_NAME = "created_at"
@@ -23,9 +27,8 @@ CREATED_AT_FIELD_NAME = "created_at"
 class GitHubAPIClient:
     """Клиент для работы с сайтом github.com."""
 
-    def __init__(self, client: httpx.AsyncClient, semaphore: asyncio.Semaphore) -> None:
+    def __init__(self, client: ProtectedHTTPClient) -> None:
         self._client = client
-        self._semaphore = semaphore
 
     def _raise_for_status(self, response: httpx.Response, link: GitHubLink) -> None:
         match response.status_code:
@@ -57,27 +60,28 @@ class GitHubAPIClient:
 
 
         """
-        async with self._semaphore:
-            try:
-                response = await self._client.get(link.get_api_path())
-            except httpx.RequestError as e:
-                msg = f"Ошибка при отправке запроса к API github.com: {e}"
-                raise IntegrationError(msg) from e
-
-            self._raise_for_status(response, link)
-
-            data: dict[str, Any] = response.json()
-
-            if LAST_UPDATED_FIELD_NAME not in data:
-                msg = f"Ссылка {link.url} не поддерживается"
-                raise LinkIsNotSupportedError(msg=msg)
-
-            return GithubCheckUpdateDTO(
-                link=link,
-                last_updated_at=datetime.fromisoformat(
-                    data[LAST_UPDATED_FIELD_NAME].replace("Z", "+00:00")
-                ),
+        try:
+            response = await self._client.send_request(
+                method="GET", path=link.get_api_path()
             )
+        except RetryableHTTPError as e:
+            msg = "Превышено количество попыток запросов к API github.com"
+            raise IntegrationError(msg) from e
+
+        self._raise_for_status(response, link)
+
+        data: dict[str, Any] = response.json()
+
+        if LAST_UPDATED_FIELD_NAME not in data:
+            msg = f"Ссылка {link.url} не поддерживается"
+            raise LinkIsNotSupportedError(msg=msg)
+
+        return GithubCheckUpdateDTO(
+            link=link,
+            last_updated_at=datetime.fromisoformat(
+                data[LAST_UPDATED_FIELD_NAME].replace("Z", "+00:00")
+            ),
+        )
 
     async def get_events(
         self, link: GitHubLink, fromdate: datetime
@@ -97,15 +101,15 @@ class GitHubAPIClient:
             IntegrationError: при ошибках интеграции
 
         """
-        async with self._semaphore:
-            try:
-                response = await self._client.get(
-                    link.get_issues_path(),
-                    params={"since": fromdate.isoformat(), "state": "all"},
-                )
-            except httpx.RequestError as e:
-                msg = f"Ошибка при отправке запроса к API github.com: {e}"
-                raise IntegrationError(msg) from e
+        try:
+            response = await self._client.send_request(
+                method="GET",
+                path=link.get_issues_path(),
+                params={"since": fromdate.isoformat(), "state": "all"},
+            )
+        except RetryableHTTPError as e:
+            msg = "Превышено количество попыток запросов к API github.com"
+            raise IntegrationError(msg) from e
 
         self._raise_for_status(response, link)
 

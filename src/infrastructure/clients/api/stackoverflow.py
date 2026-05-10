@@ -1,8 +1,8 @@
-import asyncio
 from datetime import UTC, datetime
 from typing import Any
 
 import httpx
+import structlog
 
 from application.dto.poll import (
     StackoverflowAPIContentDTO,
@@ -11,6 +11,10 @@ from application.dto.poll import (
 )
 from domain.links.stackoverflow import StackoverflowLink
 from errors.application import IntegrationError, LinkIsNotSupportedError
+from errors.infrastructure import RetryableHTTPError
+from infrastructure.clients.api.protected_http_client import ProtectedHTTPClient
+
+logger = structlog.get_logger()
 
 FROMDATE_PARAM_NAME = "fromdate"
 TODATE_PARAM_NAME = "todate"
@@ -22,9 +26,8 @@ ITEMS_FIELD_NAME = "items"
 class StackoverflowAPIClient:
     """Клиент для работы с сайтом stackoverflow.com."""
 
-    def __init__(self, client: httpx.AsyncClient, semaphore: asyncio.Semaphore) -> None:
+    def __init__(self, client: ProtectedHTTPClient) -> None:
         self._client = client
-        self._semaphore = semaphore
 
     def _raise_for_status(  # noqa: C901, PLR0912
         self, response: httpx.Response
@@ -87,12 +90,13 @@ class StackoverflowAPIClient:
             IntegrationError: при ошибках интеграции
 
         """
-        async with self._semaphore:
-            try:
-                response = await self._client.get(link.get_api_path())
-            except httpx.RequestError as e:
-                msg = f"Ошибка при отправке запроса к API stackoverflow.com: {e}"
-                raise IntegrationError(msg) from e
+        try:
+            response = await self._client.send_request(
+                method="GET", path=link.get_api_path()
+            )
+        except RetryableHTTPError as e:
+            msg = "Превышено количество попыток запросов к API stackoverflow.com"
+            raise IntegrationError(msg) from e
 
         self._raise_for_status(response)
 
@@ -141,19 +145,19 @@ class StackoverflowAPIClient:
             IntegrationError: при ошибках интеграции
 
         """
-        async with self._semaphore:
-            try:
-                response = await self._client.get(
-                    link.get_comments_api_path(),
-                    params={
-                        FROMDATE_PARAM_NAME: int(fromdate.timestamp()),
-                        TODATE_PARAM_NAME: int(todate.timestamp()),
-                        "filter": filter_,
-                    },
-                )
-            except httpx.RequestError as e:
-                msg = f"Ошибка при отправке запроса к API stackoverflow.com: {e}"
-                raise IntegrationError(msg) from e
+        try:
+            response = await self._client.send_request(
+                method="GET",
+                path=link.get_comments_api_path(),
+                params={
+                    FROMDATE_PARAM_NAME: int(fromdate.timestamp()),
+                    TODATE_PARAM_NAME: int(todate.timestamp()),
+                    "filter": filter_,
+                },
+            )
+        except RetryableHTTPError as e:
+            msg = "Превышено количество попыток запросов к API stackoverflow.com"
+            raise IntegrationError(msg) from e
 
         self._raise_for_status(response)
 
@@ -194,19 +198,19 @@ class StackoverflowAPIClient:
             tuple[StackoverflowAPIContentDTO, ...]: кортеж с событиями
 
         """
-        async with self._semaphore:
-            try:
-                response = await self._client.get(
-                    link.get_answers_api_path(),
-                    params={
-                        FROMDATE_PARAM_NAME: int(fromdate.timestamp()),
-                        TODATE_PARAM_NAME: int(todate.timestamp()),
-                        "filter": filter_,
-                    },
-                )
-            except httpx.RequestError as e:
-                msg = f"Ошибка при отправке запроса к API stackoverflow.com: {e}"
-                raise IntegrationError(msg) from e
+        try:
+            response = await self._client.send_request(
+                method="GET",
+                path=link.get_answers_api_path(),
+                params={
+                    FROMDATE_PARAM_NAME: int(fromdate.timestamp()),
+                    TODATE_PARAM_NAME: int(todate.timestamp()),
+                    "filter": filter_,
+                },
+            )
+        except RetryableHTTPError as e:
+            msg = "Превышено количество попыток запросов к API stackoverflow.com"
+            raise IntegrationError(msg) from e
 
         self._raise_for_status(response)
 

@@ -1,12 +1,12 @@
 from datetime import UTC, datetime
 
-import httpx
 import pytest
 from pytest_mock import AsyncMockType, MockerFixture
 
 from application.dto.poll import StackoverflowAPIContentDTO, StackoverflowEventType
 from domain.links.stackoverflow import StackoverflowLink
 from errors.application import IntegrationError, LinkIsNotSupportedError
+from errors.infrastructure import RetryableHTTPError
 from infrastructure.clients.api.stackoverflow import (
     ITEMS_FIELD_NAME,
     LAST_UPDATED_FIELD_NAME,
@@ -21,7 +21,7 @@ link = StackoverflowLink(
 @pytest.mark.asyncio
 async def test_get(
     mocker: MockerFixture,
-    mock_httpx_client: AsyncMockType,
+    mock_protected_client: AsyncMockType,
     stackoverflow_client: StackoverflowAPIClient,
 ) -> None:
     """Проверяет успешное получение информации по Stack Overflow ссылке."""
@@ -30,26 +30,28 @@ async def test_get(
     response.json.return_value = {
         ITEMS_FIELD_NAME: [{LAST_UPDATED_FIELD_NAME: 1735725600}]
     }
-    mock_httpx_client.get.return_value = response
+    mock_protected_client.send_request.return_value = response
 
     result = await stackoverflow_client.get(link)
 
     assert result.link == link
     assert result.last_updated_at == datetime.fromtimestamp(1735725600, UTC)
-    mock_httpx_client.get.assert_awaited_once_with(link.get_api_path())
+    mock_protected_client.send_request.assert_awaited_once_with(
+        method="GET", path=link.get_api_path()
+    )
 
 
 @pytest.mark.asyncio
 async def test_get_with_link_is_not_supported_error(
     mocker: MockerFixture,
-    mock_httpx_client: AsyncMockType,
+    mock_protected_client: AsyncMockType,
     stackoverflow_client: StackoverflowAPIClient,
 ) -> None:
     """Проверяет ошибку неподдерживаемой ссылки."""
     response = mocker.Mock()
     response.status_code = 200
     response.json.return_value = {}
-    mock_httpx_client.get.return_value = response
+    mock_protected_client.send_request.return_value = response
 
     with pytest.raises(LinkIsNotSupportedError) as exc_info:
         await stackoverflow_client.get(link)
@@ -78,7 +80,7 @@ async def test_get_with_link_is_not_supported_error(
 )
 async def test_get_with_integration_error(
     mocker: MockerFixture,
-    mock_httpx_client: AsyncMockType,
+    mock_protected_client: AsyncMockType,
     stackoverflow_client: StackoverflowAPIClient,
     status_code: int,
     expected_msg: str,
@@ -87,7 +89,7 @@ async def test_get_with_integration_error(
     response = mocker.Mock()
     response.status_code = status_code
     response.json.return_value = {}
-    mock_httpx_client.get.return_value = response
+    mock_protected_client.send_request.return_value = response
 
     with pytest.raises(IntegrationError) as exc_info:
         await stackoverflow_client.get(link)
@@ -97,11 +99,11 @@ async def test_get_with_integration_error(
 
 @pytest.mark.asyncio
 async def test_get_with_request_error(
-    mock_httpx_client: AsyncMockType,
+    mock_protected_client: AsyncMockType,
     stackoverflow_client: StackoverflowAPIClient,
 ) -> None:
     """Проверяет обработку ошибки запроса к Stack Overflow API."""
-    mock_httpx_client.get.side_effect = httpx.RequestError("error")
+    mock_protected_client.send_request.side_effect = RetryableHTTPError("error")
 
     with pytest.raises(IntegrationError):
         await stackoverflow_client.get(link)
@@ -110,7 +112,7 @@ async def test_get_with_request_error(
 @pytest.mark.asyncio
 async def test_get_comments(
     mocker: MockerFixture,
-    mock_httpx_client: AsyncMockType,
+    mock_protected_client: AsyncMockType,
     stackoverflow_client: StackoverflowAPIClient,
 ) -> None:
     """Проверяет успешное получение комментариев от Stackoverflow."""
@@ -128,7 +130,7 @@ async def test_get_comments(
             },
         ]
     }
-    mock_httpx_client.get.return_value = response
+    mock_protected_client.send_request.return_value = response
 
     result = await stackoverflow_client.get_comments(
         link,
@@ -149,7 +151,7 @@ async def test_get_comments(
 @pytest.mark.asyncio
 async def test_get_answers(
     mocker: MockerFixture,
-    mock_httpx_client: AsyncMockType,
+    mock_protected_client: AsyncMockType,
     stackoverflow_client: StackoverflowAPIClient,
 ) -> None:
     """Проверяет успешное получение ответов по Stack Overflow ссылке."""
@@ -167,7 +169,7 @@ async def test_get_answers(
             },
         ]
     }
-    mock_httpx_client.get.return_value = response
+    mock_protected_client.send_request.return_value = response
 
     result = await stackoverflow_client.get_answers(
         link,
