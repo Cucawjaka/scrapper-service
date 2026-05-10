@@ -7,3 +7,11 @@ class InfrastructureError(ProgramError):
 
 class TransactionAlreadyStartedError(InfrastructureError):
     """Ошибка при попытке повторного открытия транзакции."""
+
+
+class RetryableHTTPError(InfrastructureError):
+    """Исключение, которое должно быть обработано повторно."""
+
+
+class ChatIdMissingError(InfrastructureError):
+    """Ошибка при отстуствии chat_id в запросе."""
