@@ -4,6 +4,8 @@ from enum import StrEnum
 class ApiErrorCode(StrEnum):
     """Перечисление кодов ошибок для API."""
 
+    CHAT_IS_MISSING = "CHAT_IS_MISSING"
+
     VALIDATION_ERROR = "VALIDATION_ERROR"
 
     CHAT_ALREADY_REGISTERED = "CHAT_ALREADY_REGISTERED"
