@@ -166,3 +166,69 @@ def test_add_link_to_non_existent_chat(
         headers={"Tg-Chat-Id": "2"},
     )
     assert response.status_code == 404  # noqa: PLR2004
+
+
+def test_get_rate_limiting(client_with_limiter: TestClient) -> None:
+    """Проверяет ограничение количества GET запросов."""
+    client_with_limiter.get("/links", headers={"Tg-Chat-Id": "1"})
+    client_with_limiter.get("/links", headers={"Tg-Chat-Id": "1"})
+    response = client_with_limiter.get("/links", headers={"Tg-Chat-Id": "1"})
+
+    assert response.status_code == 429  # noqa: PLR2004
+
+
+def test_post_rate_limiting(client_with_limiter: TestClient) -> None:
+    """Проверяет ограничение количества POST запросов."""
+    client_with_limiter.post(
+        "/links",
+        json={
+            "link": "https://github.com/octocat/Hello-World",
+            "tags": ["work"],
+            "filters": [],
+        },
+        headers={"Tg-Chat-Id": "1"},
+    )
+    client_with_limiter.post(
+        "/links",
+        json={
+            "link": "https://github.com/octocat/Hello-World",
+            "tags": ["work"],
+            "filters": [],
+        },
+        headers={"Tg-Chat-Id": "1"},
+    )
+    response = client_with_limiter.post(
+        "/links",
+        json={
+            "link": "https://github.com/octocat/Hello-World",
+            "tags": ["work"],
+            "filters": [],
+        },
+        headers={"Tg-Chat-Id": "1"},
+    )
+
+    assert response.status_code == 429  # noqa: PLR2004
+
+
+def test_delete_rate_limiting(client_with_limiter: TestClient) -> None:
+    """Проверяет ограничение количества DELETE запросов."""
+    client_with_limiter.request(
+        "DELETE",
+        "/links",
+        json={"link": "https://github.com/octocat/Hello-World"},
+        headers={"Tg-Chat-Id": "999"},
+    )
+    client_with_limiter.request(
+        "DELETE",
+        "/links",
+        json={"link": "https://github.com/octocat/Hello-World"},
+        headers={"Tg-Chat-Id": "999"},
+    )
+    response = client_with_limiter.request(
+        "DELETE",
+        "/links",
+        json={"link": "https://github.com/octocat/Hello-World"},
+        headers={"Tg-Chat-Id": "999"},
+    )
+
+    assert response.status_code == 429  # noqa: PLR2004

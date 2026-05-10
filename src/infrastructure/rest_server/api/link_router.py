@@ -2,12 +2,17 @@ from typing import Annotated
 
 import structlog
 from dishka.integrations.fastapi import DishkaRoute, FromDishka
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Header, Request, Response
 
 from infrastructure.rest_server.handlers.interfaces import (
     IListLinksHandler,
     ITrackLinkHandler,
     IUntrackLinkHandler,
+)
+from infrastructure.rest_server.limiter.key_funcs import headers_chat_key_func
+from infrastructure.rest_server.limiter.limiter import (
+    get_link_router_rate_limit,
+    limiter,
 )
 from infrastructure.schemas.schemas import (
     AddLinkRequest,
@@ -34,20 +39,30 @@ router = APIRouter(prefix="/links", tags=["links"], route_class=DishkaRoute)
             "description": "Некорректные параметры запроса",
         },
         404: {"model": ApiErrorResponse, "description": "Чат не существует"},
+        429: {"description": "Превышен лимит запросов"},
     },
     summary="Получить все отслеживаемые ссылки",
 )
+@limiter.limit(
+    limit_value=get_link_router_rate_limit,
+    key_func=headers_chat_key_func,
+    override_defaults=False,
+)
 async def get_tracked_links(
+    request: Request,  # noqa: ARG001
     tg_chat_id: Annotated[int, Header(..., alias="Tg-Chat-Id")],
     handler: FromDishka[IListLinksHandler],
+    response: Response,  # noqa: ARG001
 ) -> ListLinksResponse:
     """Эндпоинт для получения запроса на выдачу списка отслеживаемых ссылок.
 
     Args:
+        request (Request): обьект запроса
         handler (FromDishka[IListLinksHandler]): handler для обработки запроса
-            с использованием кэша.
+            с использованием кэша
         tg_chat_id (Annotated[int, Header, optional): id чата в телеграм, от которого
-            поступил запрос. Defaults to "Tg-Chat-Id")].
+            поступил запрос. Defaults to "Tg-Chat-Id")]
+        response (Response): обьект ответа
 
     Returns:
         ListLinksResponse: модель ответа API
@@ -70,22 +85,32 @@ async def get_tracked_links(
         },
         404: {"model": ApiErrorResponse, "description": "Чат не существует"},
         409: {"model": ApiErrorResponse, "description": "Ссылка уже отслеживается"},
+        429: {"description": "Превышен лимит запросов"},
     },
     summary="Добавить отслеживание ссылки",
 )
+@limiter.limit(
+    limit_value=get_link_router_rate_limit,
+    key_func=headers_chat_key_func,
+    override_defaults=False,
+)
 async def track_link(
+    request: Request,  # noqa: ARG001
     tg_chat_id: Annotated[int, Header(..., alias="Tg-Chat-Id")],
     body: AddLinkRequest,
     handler: FromDishka[ITrackLinkHandler],
+    response: Response,  # noqa: ARG001
 ) -> LinkResponse:
     """Эндпоинт для получения запроса на регистрацию ссылки.
 
     Args:
+        request (Request): обьект запроса
         body (AddLinkRequest): тело запроса
         tg_chat_id (Annotated[int, Header, optional): id чата в телеграм, от которого
-            поступил запрос на отслеживание ссылки.
+            поступил запрос на отслеживание ссылки
         handler (ITrackLinkHandler): handler для обработки запроса
-            с инвалидацией кэша.
+            с инвалидацией кэша
+        response (Response): обьект ответа
 
     Returns:
         LinkResponse: модель ответа API
@@ -114,22 +139,32 @@ async def track_link(
             "model": ApiErrorResponse,
             "description": "Чат не существует или ссылка не найдена",
         },
+        429: {"description": "Превышен лимит запросов"},
     },
     summary="Убрать отслеживание ссылки",
 )
+@limiter.limit(
+    limit_value=get_link_router_rate_limit,
+    key_func=headers_chat_key_func,
+    override_defaults=False,
+)
 async def untrack_link(
+    request: Request,  # noqa: ARG001
     tg_chat_id: Annotated[int, Header(..., alias="Tg-Chat-Id")],
     body: RemoveLinkRequest,
     handler: FromDishka[IUntrackLinkHandler],
+    response: Response,  # noqa: ARG001
 ) -> LinkResponse:
     """Эндпоинт для получения запроса на регистрацию ссылки.
 
     Args:
+        request (Request): обьект запроса
         body (RemoveLinkRequest): тело запроса
         tg_chat_id (Annotated[int, Header, optional): id чата в телеграм, от которого
-            поступил запрос на удаление ссылки. Defaults to "Tg-Chat-Id")].
+            поступил запрос на удаление ссылки. Defaults to "Tg-Chat-Id")]
         handler (IUntrackLinkHandler): handler для обработки запроса
-            с инвалидацией кэша.
+            с инвалидацией кэша
+        response (Response): обьект ответа
 
     Returns:
         LinkResponse: модель ответа API
