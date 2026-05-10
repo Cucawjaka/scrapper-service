@@ -38,7 +38,12 @@ async def test_get_tracked_links(
     )
     mock_handler.handle.return_value = response
 
-    result = await get_tracked_links(tg_chat_id=1, handler=mock_handler)
+    result = await get_tracked_links.__wrapped__(
+        tg_chat_id=1,
+        handler=mock_handler,
+        request=mocker.Mock(),
+        response=mocker.Mock(),
+    )
 
     assert result == response
     mock_handler.handle.assert_awaited_once_with(chat_id=1)
@@ -73,10 +78,12 @@ async def test_track_link(
 
     mock_handler.handle.return_value = response
 
-    result = await track_link(
+    result = await track_link.__wrapped__(
         tg_chat_id=1,
         body=body,
         handler=mock_handler,
+        request=mocker.Mock(),
+        response=mocker.Mock(),
     )
 
     assert result == response
@@ -114,7 +121,13 @@ async def test_untrack_link(
         "infrastructure.rest_server.api.link_router.logger.info"
     )
 
-    result = await untrack_link(tg_chat_id=1, body=body, handler=mock_handler)
+    result = await untrack_link.__wrapped__(
+        tg_chat_id=1,
+        body=body,
+        handler=mock_handler,
+        request=mocker.Mock(),
+        response=mocker.Mock(),
+    )
 
     assert result == response
 
