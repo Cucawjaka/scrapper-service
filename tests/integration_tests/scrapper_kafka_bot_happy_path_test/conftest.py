@@ -49,16 +49,42 @@ def ensure_docker_available() -> None:
 
 
 @pytest.fixture(scope="session", autouse=True)
-def docker_compose_stack() -> Generator[DockerCompose, None, None]:
-    """Поднимает докер композ."""
-    with DockerCompose(
+def docker_compose_stack(
+    ensure_docker_available: None,  # noqa: ARG001
+) -> Generator[tuple[DockerCompose, DockerCompose], None, None]:
+    """Поднимает infra без bot; bot запускается отдельно после настройки моков."""
+    main_compose = DockerCompose(
         context=str(TEST_DIR),
         compose_file_name="docker-compose.yml",
         env_file=".env.test",
         build=True,
         wait=True,
-    ) as compose:
-        yield compose
+        services=[
+            "database",
+            "migrations",
+            "kafka1",
+            "kafka-migrations",
+            "schema-registry",
+            "scrapper",
+            "redis",
+            "mock-telegram",
+            "mock-github",
+        ],
+    )
+    bot_compose = DockerCompose(
+        context=str(TEST_DIR),
+        compose_file_name="docker-compose.yml",
+        env_file=".env.test",
+        build=True,
+        wait=True,
+        services=["bot"],
+    )
+
+    with main_compose:
+        try:
+            yield main_compose, bot_compose
+        finally:
+            bot_compose.stop()
 
 
 async def _wait_until_http_available(url: str, timeout_seconds: float = 60.0) -> None:
@@ -85,9 +111,11 @@ async def _wait_until_http_available(url: str, timeout_seconds: float = 60.0) ->
 
 @pytest_asyncio.fixture(scope="session", autouse=True)
 async def setup_db_and_mocks(
-    docker_compose_stack: DockerCompose,  # noqa: ARG001
+    docker_compose_stack: tuple[DockerCompose, DockerCompose],
 ) -> LinkDTO:
     """Инициализирует БД и моки после старта docker-compose."""
+    _, bot_compose = docker_compose_stack
+
     link = GitHubLink(url="https://github.com/octocat/Hello-World")
     from_date = datetime(2026, 4, 19, 12, 0, tzinfo=UTC)
 
@@ -112,5 +140,7 @@ async def setup_db_and_mocks(
     await setup_telegram_mock(bot_token=BOT_TOKEN)
     await setup_github_mock(fromdate=from_date)
     await add_link(link_dto, link_poll_state_dto)
+
+    bot_compose.start()
 
     return link_dto

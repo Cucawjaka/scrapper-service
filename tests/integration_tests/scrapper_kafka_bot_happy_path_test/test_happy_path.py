@@ -21,9 +21,7 @@ BOT_TOKEN = "123456:TESTTOKEN"  # noqa: S105
 
 
 async def _verify_telegram_message_once(
-    bot_token: str,
-    chat_id: int,
-    text: str,
+    bot_token: str, chat_id: int, text: str
 ) -> None:
     payload = {
         "httpRequest": {
@@ -52,11 +50,7 @@ async def _verify_telegram_message_once(
         response.raise_for_status()
 
 
-async def verify_telegram_message(
-    bot_token: str,
-    chat_id: int,
-    text: str,
-) -> None:
+async def verify_telegram_message(bot_token: str, chat_id: int, text: str) -> None:
     """Проверяет, что телеграм получил сообщение с нужными данными."""
     deadline = asyncio.get_running_loop().time() + VERIFY_TIMEOUT_SECONDS
     last_error: Exception | None = None
