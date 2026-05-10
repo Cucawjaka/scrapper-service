@@ -1,17 +1,26 @@
+import time
 from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 from pytest_httpserver import HTTPServer
+from werkzeug import Request, Response
 
 from application.dto.poll import GithubAPIContentDTO, GithubEventType
 from domain.links.github import GitHubLink
 from errors.application import ApplicationError, IntegrationError, LinkIsIncorrectError
+from errors.infrastructure import RetryableHTTPError
 from infrastructure.clients.api.github import (
     CREATED_AT_FIELD_NAME,
     LAST_UPDATED_FIELD_NAME,
     GitHubAPIClient,
 )
+from infrastructure.clients.api.protected_http_client import ProtectedHTTPClient
+
+
+def _slow_response_handler(request: Request) -> Response:  # noqa: ARG001
+    time.sleep(0.5)
+    return Response("OK", status=200)
 
 
 @pytest.fixture
@@ -188,3 +197,25 @@ async def test_get_events_with_preview_truncation(
     result = await github_api_client.get_events(link, fromdate=fromdate)
 
     assert len(result[0].preview) == 200  # noqa: PLR2004
+
+
+@pytest.mark.asyncio
+async def test_timeout(
+    mock_api_server: HTTPServer, github_retryable_client: ProtectedHTTPClient
+) -> None:
+    """Проверяет ошибку при превышении времени ошидания."""
+    mock_api_server.expect_request("/github/slow").respond_with_handler(
+        _slow_response_handler
+    )
+
+    started_at = time.monotonic()
+
+    with pytest.raises(RetryableHTTPError, match="Превышено время ожидания"):
+        await github_retryable_client.send_request(
+            method="GET",
+            path="/slow",
+        )
+
+    elapsed = time.monotonic() - started_at
+
+    assert elapsed < 0.5  # noqa: PLR2004

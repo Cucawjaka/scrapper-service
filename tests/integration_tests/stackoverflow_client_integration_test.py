@@ -1,11 +1,15 @@
+import time
 from datetime import UTC, datetime
 
 import pytest
 from pytest_httpserver import HTTPServer
+from werkzeug import Request, Response
 
 from application.dto.poll import StackoverflowAPIContentDTO, StackoverflowEventType
 from domain.links.stackoverflow import StackoverflowLink
 from errors.application import IntegrationError
+from errors.infrastructure import RetryableHTTPError
+from infrastructure.clients.api.protected_http_client import ProtectedHTTPClient
 from infrastructure.clients.api.stackoverflow import (
     FROMDATE_PARAM_NAME,
     ITEMS_FIELD_NAME,
@@ -13,6 +17,11 @@ from infrastructure.clients.api.stackoverflow import (
     TODATE_PARAM_NAME,
     StackoverflowAPIClient,
 )
+
+
+def _slow_response_handler(request: Request) -> Response:  # noqa: ARG001
+    time.sleep(0.5)
+    return Response("OK", status=200)
 
 
 @pytest.fixture
@@ -163,7 +172,9 @@ async def test_with_500_status_code(
     with pytest.raises(IntegrationError) as exc_info:
         await stackoverflow_api_client.get(link)
 
-    assert exc_info.value.msg == "Internal error"
+    assert exc_info.value.msg == (
+        "Превышено количество попыток запросов к API stackoverflow.com"
+    )
 
 
 @pytest.mark.asyncio
@@ -288,3 +299,25 @@ async def test_get_answers_with_preview_truncation(
 
     assert result[0].preview == long_preview[:200]
     assert len(result[0].preview) == 200  # noqa: PLR2004
+
+
+@pytest.mark.asyncio
+async def test_timeout(
+    mock_api_server: HTTPServer, stackoverflow_retryable_client: ProtectedHTTPClient
+) -> None:
+    """Проверяет ошибку при превышении времени ошидания."""
+    mock_api_server.expect_request("/stackoverflow/slow").respond_with_handler(
+        _slow_response_handler
+    )
+
+    started_at = time.monotonic()
+
+    with pytest.raises(RetryableHTTPError, match="Превышено время ожидания"):
+        await stackoverflow_retryable_client.send_request(
+            method="GET",
+            path="/slow",
+        )
+
+    elapsed = time.monotonic() - started_at
+
+    assert elapsed < 0.5  # noqa: PLR2004
