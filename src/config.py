@@ -23,10 +23,12 @@ class AppConfig(BaseConfig):
     test_mode: bool = Field(default=False)
     grpc_server_mode: bool = Field(default=False)
     db_access_type: Literal["ORM", "SQL", "IN_MEMORY"] = Field(default="IN_MEMORY")
-    bot_access_type: Literal["REST", "MESSAGE_QUEUE", "GRPC"] = Field(
+    bot_access_type: Literal["REST", "MESSAGE_QUEUE", "GRPC"] = Field(default="REST")
+    bot_fallback_access_type: Literal["REST", "MESSAGE_QUEUE", "GRPC"] = Field(
         default="MESSAGE_QUEUE"
     )
     cache_mode: bool = Field(default=False)
+    limiter_mode: bool = Field(default=False)
 
 
 class RestServerConfig(BaseConfig):
@@ -34,6 +36,10 @@ class RestServerConfig(BaseConfig):
 
     rest_server_host: str = Field(default=...)
     rest_server_port: int = Field(default=...)
+
+    chat_router_rate_limit: str = Field(default="5/minute")
+    link_router_rate_limit: str = Field(default="60/minute")
+    global_service_limit: str = Field(default="500/second")
 
 
 class GRPCServerConfig(BaseConfig):
@@ -88,26 +94,48 @@ class PollingConfig(BaseConfig):
     base_poll_interval: timedelta = Field(default=timedelta(minutes=10))
     max_poll_interval: timedelta = Field(default=timedelta(hours=1))
 
-    workers: int = Field(default=1)
-    worker_timeout: int = Field(default=60)
+    external_api_timeout_seconds: float = Field(default=5.0)
+
+    workers: int = Field(default=1, ge=1)
+    worker_timeout: int = Field(default=60, ge=1)
+
+    external_api_retry_attempts: int = Field(default=3, ge=1)
+    retryable_status_codes: frozenset[int] = Field(default=frozenset({500, 429}))
+    wait_interval: float = Field(default=2.0, gt=0)
+    max_interval: float = Field(default=5, gt=0)
+    wait_strategy: Literal["EXPONENTIAL", "CONSTANT"] = Field(default="CONSTANT")
 
     def model_post_init(self, __context: Any) -> None:  # noqa: ANN401
         """Рассчитывает время блокировки строк для одного воркера."""
         self.lease_time: timedelta = timedelta(seconds=self.batch_size * 2)
 
-        expected_link_time_seconds = 2
         safety_factor = 3
+        max_requests_per_link = 3
 
         parallelism = min(
             self.batch_size,
-            self.github_parallel_requests_limit
-            + self.stackoverflow_parallel_requests_limit,
+            self.github_parallel_requests_limit,
+            self.stackoverflow_parallel_requests_limit,
         )
 
-        waves = math.ceil(self.batch_size / parallelism)
-        self.lease_time = timedelta(
-            seconds=waves * expected_link_time_seconds * safety_factor
+        waves = math.ceil(self.batch_size * max_requests_per_link / parallelism)
+
+        attempt_time = (
+            self.external_api_retry_attempts * self.external_api_timeout_seconds
         )
+        retry_waits_count = self.external_api_retry_attempts - 1
+
+        if self.wait_strategy == "EXPONENTIAL":
+            retry_waits_time = sum(
+                min(self.max_interval, self.wait_interval * (2**attempt_index))
+                for attempt_index in range(retry_waits_count)
+            )
+        else:
+            retry_waits_time = retry_waits_count * self.wait_interval
+
+        request_time = attempt_time + retry_waits_time
+
+        self.lease_time = timedelta(seconds=waves * request_time * safety_factor)
 
 
 class NotifyBotConfig(BaseConfig):
@@ -173,3 +201,12 @@ class CacheConfig(BaseConfig):
             result.append((host, int(port)))
 
         return result
+
+
+class CircuitBreakerConfig(BaseConfig):
+    """Класс с конфигурацией для circuit breaker."""
+
+    failure_rate_threshold: int = Field(default=100)
+    sliding_window_size_seconds: int = Field(default=10)
+    wait_duration_in_open_state: int = Field(default=1)
+    wait_duration_in_half_open_state: int = Field(default=1)
