@@ -21,7 +21,7 @@ class GRPCBotClient:
         """Отправляет информацию о получении уведомления по ссылке.
 
         Args:
-            notify_dto (LinkUpdatedDTO): DTO с информацией об обновлении ссылки
+            notify_dto (NotifyEventDTO): DTO с информацией об обновлении ссылки
             context (RequestContextDTO): DTO с контекстом запроса
 
         Raises:
