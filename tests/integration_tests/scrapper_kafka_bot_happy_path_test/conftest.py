@@ -1,7 +1,8 @@
 import asyncio
 import os
 import shutil
-from collections.abc import Generator
+from collections.abc import AsyncGenerator, Generator
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -51,9 +52,9 @@ def ensure_docker_available() -> None:
 @pytest.fixture(scope="session", autouse=True)
 def docker_compose_stack(
     ensure_docker_available: None,  # noqa: ARG001
-) -> Generator[tuple[DockerCompose, DockerCompose], None, None]:
+) -> Generator[tuple[DockerCompose, DockerCompose, DockerCompose], None, None]:
     """Поднимает infra без bot; bot запускается отдельно после настройки моков."""
-    main_compose = DockerCompose(
+    infra_compose = DockerCompose(
         context=str(TEST_DIR),
         compose_file_name="docker-compose.yml",
         env_file=".env.test",
@@ -61,30 +62,36 @@ def docker_compose_stack(
         wait=True,
         services=[
             "database",
-            "migrations",
             "kafka1",
             "kafka-migrations",
             "schema-registry",
-            "scrapper",
             "redis",
             "mock-telegram",
             "mock-github",
         ],
     )
-    bot_compose = DockerCompose(
+    migrations_compose = DockerCompose(
+        context=str(TEST_DIR),
+        compose_file_name="docker-compose.yml",
+        env_file=".env.test",
+        build=True,
+        wait=False,
+        services=["migrations"],
+    )
+    main_compose = DockerCompose(
         context=str(TEST_DIR),
         compose_file_name="docker-compose.yml",
         env_file=".env.test",
         build=True,
         wait=True,
-        services=["bot"],
+        services=[
+            "bot",
+            "scrapper",
+        ],
     )
 
-    with main_compose:
-        try:
-            yield main_compose, bot_compose
-        finally:
-            bot_compose.stop()
+    with infra_compose:
+        yield infra_compose, migrations_compose, main_compose
 
 
 async def _wait_until_http_available(url: str, timeout_seconds: float = 60.0) -> None:
@@ -109,12 +116,47 @@ async def _wait_until_http_available(url: str, timeout_seconds: float = 60.0) ->
     raise RuntimeError(msg)
 
 
+async def _wait_until_service_exited_successfully(
+    compose: DockerCompose,
+    service_name: str,
+    timeout_seconds: float = 60.0,
+) -> None:
+    deadline = asyncio.get_running_loop().time() + timeout_seconds
+    last_error: Exception | None = None
+
+    while asyncio.get_running_loop().time() < deadline:
+        try:
+            container = compose.get_container(
+                service_name=service_name,
+                include_all=True,
+            )
+        except Exception as error:  # noqa: BLE001
+            last_error = error
+        else:
+            if container.State == "exited":
+                if container.ExitCode == 0:
+                    return
+
+                msg = (
+                    f"Сервис {service_name} завершился с кодом " f"{container.ExitCode}"
+                )
+                raise RuntimeError(msg)
+
+        await asyncio.sleep(RETRY_SLEEP_SECONDS)
+
+    msg = (
+        f"Сервис {service_name} не завершился за {timeout_seconds} сек. "
+        f"Ошибка: {last_error}"
+    )
+    raise RuntimeError(msg)
+
+
 @pytest_asyncio.fixture(scope="session", autouse=True)
 async def setup_db_and_mocks(
-    docker_compose_stack: tuple[DockerCompose, DockerCompose],
-) -> LinkDTO:
+    docker_compose_stack: tuple[DockerCompose, DockerCompose, DockerCompose],
+) -> AsyncGenerator[LinkDTO, None]:
     """Инициализирует БД и моки после старта docker-compose."""
-    _, bot_compose = docker_compose_stack
+    _, migrations_compose, main_compose = docker_compose_stack
 
     link = GitHubLink(url="https://github.com/octocat/Hello-World")
     from_date = datetime(2026, 4, 19, 12, 0, tzinfo=UTC)
@@ -137,10 +179,23 @@ async def setup_db_and_mocks(
         RETRY_TIMEOUT_SECONDS,
     )
 
-    await setup_telegram_mock(bot_token=BOT_TOKEN)
-    await setup_github_mock(fromdate=from_date)
-    await add_link(link_dto, link_poll_state_dto)
+    try:
+        migrations_compose.start()
+        await _wait_until_service_exited_successfully(
+            migrations_compose,
+            service_name="migrations",
+            timeout_seconds=RETRY_TIMEOUT_SECONDS,
+        )
 
-    bot_compose.start()
+        await setup_telegram_mock(bot_token=BOT_TOKEN)
+        await setup_github_mock(fromdate=from_date)
+        await add_link(link_dto, link_poll_state_dto)
 
-    return link_dto
+        main_compose.start()
+
+        yield link_dto
+    finally:
+        with suppress(Exception):
+            main_compose.stop()
+        with suppress(Exception):
+            migrations_compose.stop()

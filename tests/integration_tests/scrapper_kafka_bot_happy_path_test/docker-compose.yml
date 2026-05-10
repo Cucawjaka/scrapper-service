@@ -119,6 +119,16 @@ services:
     networks:
       - backend
       - scrapper
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS http://127.0.0.1:8001/docs > /dev/null || exit 1",
+        ]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
 
 # bot service
   redis:
@@ -158,6 +168,16 @@ services:
     networks:
       - backend
       - bot
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS http://127.0.0.1:8000/docs > /dev/null || exit 1",
+        ]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
 
 # mocks
   mock-telegram:

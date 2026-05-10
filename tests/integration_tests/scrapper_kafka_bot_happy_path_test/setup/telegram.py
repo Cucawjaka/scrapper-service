@@ -92,6 +92,10 @@ async def setup_telegram_mock(bot_token: str) -> None:
         },
         "httpResponse": {
             "statusCode": 200,
+            "delay": {
+                "timeUnit": "SECONDS",
+                "value": 10,
+            },
             "headers": {
                 "Content-Type": ["application/json"],
             },
