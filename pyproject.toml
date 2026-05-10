@@ -21,6 +21,8 @@ alembic = "^1.18.4"
 confluent-kafka = {extras = ["avro", "schemaregistry"], version = "^2.14.0"}
 tenacity = "^9.1.4"
 valkey-glide = "^2.3.1"
+slowapi = "^0.1.9"
+aiomisc = "^18.0.19"
 
 
 [tool.poetry.group.dev.dependencies]
