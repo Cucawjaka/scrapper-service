@@ -21,12 +21,16 @@ async def test_create_lifespan_in_test_mode(mocker: MockerFixture) -> None:
     polling_supervisor.start = mocker.Mock()
     polling_supervisor.stop = mocker.AsyncMock()
 
+    app_config = mocker.Mock()
+    app_config.test_mode = True
+    app_config.grpc_server_mode = False
+    app_config.limiter_mode = False
+
     lifespan = create_lifespan(
         container=container,
         polling_supervisor=polling_supervisor,
         notify_runner=notify_runner,
-        test_mode=True,
-        grpc_mode=False,
+        app_config=app_config,
     )
 
     @asynccontextmanager
@@ -62,7 +66,20 @@ def test_lifespan(mocker: MockerFixture) -> None:
         return_value=grpc_server,
     )
 
-    app = create_app(polling_supervisor, notify_runner, container, grpc_mode=True)
+    app_config = mocker.Mock()
+    app_config.test_mode = False
+    app_config.grpc_server_mode = True
+    app_config.limiter_mode = False
+
+    rest_server_config = mocker.Mock()
+
+    app = create_app(
+        polling_supervisor=polling_supervisor,
+        notify_runner=notify_runner,
+        container=container,
+        app_config=app_config,
+        rest_server_config=rest_server_config,
+    )
 
     with TestClient(app):
         polling_supervisor.start.assert_called_once()
@@ -99,7 +116,20 @@ def test_lifespan_with_errors(mocker: MockerFixture) -> None:
     container.close.side_effect = RuntimeError("test")
     grpc_server.stop.side_effect = RuntimeError("test")
 
-    app = create_app(polling_supervisor, notify_runner, container, grpc_mode=True)
+    app_config = mocker.Mock()
+    app_config.test_mode = False
+    app_config.grpc_server_mode = True
+    app_config.limiter_mode = False
+
+    rest_server_config = mocker.Mock()
+
+    app = create_app(
+        polling_supervisor,
+        notify_runner,
+        container,
+        app_config=app_config,
+        rest_server_config=rest_server_config,
+    )
 
     with TestClient(app) as _:
         polling_supervisor.start.assert_called_once()
@@ -125,21 +155,29 @@ def test_create_app(mocker: MockerFixture) -> None:
 
     mocker.patch("infrastructure.rest_server.bootstrap.FastAPI", return_value=app_mock)
 
+    app_config = mocker.Mock()
+    app_config.test_mode = False
+    app_config.grpc_server_mode = False
+    app_config.limiter_mode = False
+
+    rest_server_config = mocker.Mock()
+
     create_app(
         polling_supervisor=polling_supervisor,
         notify_runner=notify_runner,
         container=container,
+        app_config=app_config,
+        rest_server_config=rest_server_config,
     )
 
     create_lifespan_mock.assert_called_once_with(
         container=container,
         polling_supervisor=polling_supervisor,
         notify_runner=notify_runner,
-        test_mode=False,
-        grpc_mode=False,
+        app_config=app_config,
     )
     setup_dishka_mock.assert_called_once_with(container=container, app=app_mock)
 
     app_mock.middleware.assert_called_once_with("http")
     assert app_mock.include_router.call_count == 2  # noqa: PLR2004
-    assert app_mock.exception_handler.call_count == 7  # noqa: PLR2004
+    assert app_mock.exception_handler.call_count == 9  # noqa: PLR2004
