@@ -1,11 +1,12 @@
 from collections.abc import AsyncGenerator
 from pathlib import Path
-from typing import cast
+from typing import Annotated, cast
 
 from confluent_kafka.aio import AIOProducer
 from confluent_kafka.schema_registry import AsyncSchemaRegistryClient
 from confluent_kafka.schema_registry.avro import AsyncAvroSerializer
-from dishka import Provider, Scope, provide
+from dishka import BaseScope, Component, FromComponent, Provider, Scope, provide
+from dishka.entities.marker import BaseMarker
 
 from application.interfaces.clients.bot import IBotClient
 from config import KafkaConfig, NotifyBotConfig, SchemaRegistryConfig
@@ -22,8 +23,19 @@ KAFKA_NOTIFICATION_SCHEMA_PATH = (
 class KafkaClientsProvider(Provider):
     """Провайдер для разрешения зависимостей, связанных с клиентом kafka."""
 
+    def __init__(
+        self,
+        scope: BaseScope | None = None,
+        component: Component | None = None,
+        when: BaseMarker | None = None,
+    ) -> None:
+        super().__init__(scope, component, when)
+
     @provide(scope=Scope.APP)
-    async def producer(self, config: KafkaConfig) -> AsyncGenerator[AIOProducer, None]:
+    async def producer(
+        self,
+        config: Annotated[KafkaConfig, FromComponent()],
+    ) -> AsyncGenerator[AIOProducer, None]:
         """Создает продьюсер для работы с топиком уведомлений в кафке."""
         producer = AIOProducer(producer_conf=config.producer_config)
 
@@ -39,7 +51,8 @@ class KafkaClientsProvider(Provider):
 
     @provide(scope=Scope.APP)
     async def schema_registry_client(
-        self, config: SchemaRegistryConfig
+        self,
+        config: Annotated[SchemaRegistryConfig, FromComponent()],
     ) -> AsyncGenerator[AsyncSchemaRegistryClient, None]:
         """Создает клиента для обращений к schema registry."""
         async with AsyncSchemaRegistryClient(conf=config.client_config) as client:
@@ -63,7 +76,7 @@ class KafkaClientsProvider(Provider):
     @provide(scope=Scope.APP)
     def bot_client(
         self,
-        notify_config: NotifyBotConfig,
+        notify_config: Annotated[NotifyBotConfig, FromComponent()],
         serializer: AsyncAvroSerializer,
         producer: AIOProducer,
     ) -> IBotClient:

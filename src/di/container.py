@@ -9,6 +9,11 @@ from di.providers.clients.api.rest import RestApiClientsProvider
 from di.providers.clients.bot.grpc import GRPCClientsProvider
 from di.providers.clients.bot.kafka import KafkaClientsProvider
 from di.providers.clients.bot.noop import BotNoopClientsProvider
+from di.providers.clients.bot.protected import (
+    FALLBACK_BOT_COMPONENT,
+    MAIN_BOT_COMPONENT,
+    ProtectedBotClientsProvider,
+)
 from di.providers.clients.bot.rest import RestBotClientsProvider
 from di.providers.config import ConfigProvider
 from di.providers.factories import FactoriesProvider
@@ -44,22 +49,22 @@ def _get_external_api_clients_provider(*, test_mode: bool) -> Provider:
     return RestApiClientsProvider()
 
 
-def _get_bot_client_provider(*, test_mode: bool, bot_access_type: str) -> Provider:
-    if test_mode:
-        return BotNoopClientsProvider()
-    match bot_access_type:
-        case "GRPC":
-            return GRPCClientsProvider()
-        case "REST":
-            return RestBotClientsProvider()
-        case _:
-            return KafkaClientsProvider()
-
-
 def _get_handlers_provider(*, cache_mode: bool) -> Provider:
     if cache_mode:
         return CacheHandlersProvider()
     return PlainHandlersProvider()
+
+
+def _get_bot_client_provider(access_type: str, component: str) -> Provider:
+    match access_type:
+        case "REST":
+            return RestBotClientsProvider(component=component)
+        case "GRPC":
+            return GRPCClientsProvider(component=component)
+        case "MESSAGE_QUEUE":
+            return KafkaClientsProvider(component=component)
+        case _:
+            raise NotImplementedError
 
 
 def create_container(  # noqa: PLR0913
@@ -81,15 +86,28 @@ def create_container(  # noqa: PLR0913
     providers: list[Provider] = [
         external_api_clients_provider
         or _get_external_api_clients_provider(test_mode=app_config.test_mode),
-        bot_client_provider
-        or _get_bot_client_provider(
-            test_mode=app_config.test_mode, bot_access_type=app_config.bot_access_type
-        ),
         repositories_provider or _get_repository_provider(app_config.db_access_type),
     ]
 
     if app_config.cache_mode or cache_repositories_provider is not None:
         providers.append(cache_repositories_provider or CacheRepositoriesProvider())
+
+    if bot_client_provider is not None:
+        providers.append(bot_client_provider)
+    elif app_config.test_mode:
+        providers.append(BotNoopClientsProvider())
+    else:
+        providers.extend(
+            [
+                _get_bot_client_provider(
+                    app_config.bot_access_type, MAIN_BOT_COMPONENT
+                ),
+                _get_bot_client_provider(
+                    app_config.bot_fallback_access_type, FALLBACK_BOT_COMPONENT
+                ),
+                ProtectedBotClientsProvider(),
+            ]
+        )
 
     providers.extend(
         [

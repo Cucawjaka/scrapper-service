@@ -4,6 +4,7 @@ from dishka import Provider, Scope, provide
 from config import (
     BaseApiUrlsConfig,
     CacheConfig,
+    CircuitBreakerConfig,
     DatabaseConfig,
     GRPCServerConfig,
     HTTPClientsConfig,
@@ -165,6 +166,21 @@ class ConfigProvider(Provider):
         """
         try:
             config = CacheConfig()
+        except Exception as e:
+            logger.exception("Ошибка при загрузке конфигурации", error=str(e))
+            raise
+        return config
+
+    @provide(scope=Scope.APP)
+    def circuit_breaker_config(self) -> CircuitBreakerConfig:
+        """Создает и возвращает экземпляр, содержащий настройки circuit breaker.
+
+        Returns
+            CircuitBreakerConfig: объект с настройками circuit breaker.
+
+        """
+        try:
+            config = CircuitBreakerConfig()
         except Exception as e:
             logger.exception("Ошибка при загрузке конфигурации", error=str(e))
             raise

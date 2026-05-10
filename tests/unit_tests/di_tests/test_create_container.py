@@ -5,7 +5,7 @@ import pytest
 from di.container import _get_bot_client_provider, _get_repository_provider
 from di.providers.clients.bot.grpc import GRPCClientsProvider
 from di.providers.clients.bot.kafka import KafkaClientsProvider
-from di.providers.clients.bot.noop import BotNoopClientsProvider
+from di.providers.clients.bot.protected import MAIN_BOT_COMPONENT
 from di.providers.clients.bot.rest import RestBotClientsProvider
 from di.providers.repositories.orm import (
     RepositoriesProvider as ORMRepositoriesProvider,
@@ -29,21 +29,23 @@ def test__get_repository_provider(
 
 
 @pytest.mark.parametrize(
-    ("test_mode", "bot_access_type", "expected_type"),
+    ("access_type", "expected_type"),
     [
-        (True, "REST", BotNoopClientsProvider),
-        (False, "GRPC", GRPCClientsProvider),
-        (False, "REST", RestBotClientsProvider),
-        (False, "MESSAGE_QUEUE", KafkaClientsProvider),
-        (False, "", KafkaClientsProvider),
+        ("GRPC", GRPCClientsProvider),
+        ("REST", RestBotClientsProvider),
+        ("MESSAGE_QUEUE", KafkaClientsProvider),
     ],
 )
-def test__get_bot_client_provider(
-    test_mode: bool, bot_access_type: str, expected_type: type
-) -> None:
+def test__get_bot_client_provider(access_type: str, expected_type: type) -> None:
     """Проверяет учитывание конфигурации при создании контейнера."""
     provider = _get_bot_client_provider(
-        test_mode=test_mode, bot_access_type=bot_access_type
+        access_type=access_type, component=MAIN_BOT_COMPONENT
     )
 
     assert isinstance(provider, expected_type)
+
+
+def test__get_bot_client_provider_with_error() -> None:
+    """Проверяет учитывание конфигурации при создании контейнера."""
+    with pytest.raises(NotImplementedError):
+        _get_bot_client_provider(access_type="", component=MAIN_BOT_COMPONENT)
