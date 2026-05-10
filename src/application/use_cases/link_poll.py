@@ -74,6 +74,13 @@ class LinkPollUseCase:
                     batch_size=len(previous_states),
                     errors_count=len(errors),
                 )
+            for link, error in errors.items():
+                logger.warning(
+                    "Ошибка при опросе ссылок",
+                    trace_id=context.trace_id,
+                    link=link.url,
+                    error=str(error),
+                )
 
             new_poll_states, links_to_notify = self._build_new_states_and_notifications(
                 previous_states=previous_states,
@@ -104,7 +111,7 @@ class LinkPollUseCase:
             previous_state = previous_states[polled_link.link]
 
             new_poll_states.append(
-                self._link_poll_state_factory.next_state(
+                self._link_poll_state_factory.next_success_state(
                     link=polled_link.link,
                     current_time=current_time,
                     previous_state=previous_state,
@@ -119,11 +126,10 @@ class LinkPollUseCase:
             previous_state = previous_states[link]
 
             new_poll_states.append(
-                self._link_poll_state_factory.next_state(
+                self._link_poll_state_factory.next_error_state(
                     link=link,
                     current_time=current_time,
                     previous_state=previous_state,
-                    last_updated_at=previous_state.last_updated_at,
                 )
             )
 

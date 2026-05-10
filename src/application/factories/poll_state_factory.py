@@ -26,14 +26,14 @@ class LinkPollStateFactory:
             polls_without_update=0,
         )
 
-    def next_state(
+    def next_success_state(
         self,
         link: AbstractLink,
         current_time: datetime,
         previous_state: LinkPollStateDTO,
         last_updated_at: datetime,
     ) -> LinkPollStateDTO:
-        """Рассчитывает новые параметры опроса, на основе предыдущих."""
+        """Рассчитывает новое состояние после успешного опроса."""
         if last_updated_at > previous_state.last_updated_at:
             return LinkPollStateDTO(
                 link=link,
@@ -54,4 +54,19 @@ class LinkPollStateFactory:
                 self._config.max_poll_interval,
             ),
             polls_without_update=previous_state.polls_without_update + 1,
+        )
+
+    def next_error_state(
+        self,
+        link: AbstractLink,
+        current_time: datetime,
+        previous_state: LinkPollStateDTO,
+    ) -> LinkPollStateDTO:
+        """Рассчитывает состояние после неуспешного опроса."""
+        return LinkPollStateDTO(
+            link=link,
+            last_updated_at=previous_state.last_updated_at,
+            last_polled_at=previous_state.last_polled_at,
+            next_poll_at=current_time + self._config.base_poll_interval,
+            polls_without_update=previous_state.polls_without_update,
         )
