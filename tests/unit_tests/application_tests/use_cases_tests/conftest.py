@@ -81,7 +81,8 @@ def link_poll_state_factory(mocker: MockerFixture) -> MockType:
     """Создает фабрику состояний опроса ссылок с конфигурацией для тестов."""
     factory = mocker.Mock(spec=LinkPollStateFactory)
     factory.default_poll_state.return_value = None
-    factory.next_state.return_value = None
+    factory.next_success_state.return_value = None
+    factory.next_error_state.return_value = None
 
     return factory
 

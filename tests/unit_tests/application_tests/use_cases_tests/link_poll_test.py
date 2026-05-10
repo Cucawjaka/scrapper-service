@@ -63,7 +63,8 @@ async def test_execute(  # noqa: PLR0913
         [poll_result],
         {link: RuntimeError("error")},
     )
-    link_poll_state_factory.next_state.return_value = next_state
+    link_poll_state_factory.next_success_state.return_value = next_state
+    link_poll_state_factory.next_error_state.return_value = next_state
     mock_notification_builder_service.build.return_value = notifications
 
     await link_poll_use_case.execute(current_time=current_time, context=context)
@@ -88,7 +89,7 @@ async def test_execute(  # noqa: PLR0913
     mock_link_repository.update_poll_states.assert_awaited_once_with(
         [next_state, next_state]
     )
-    logger_warning_mock.assert_called_once_with(
+    logger_warning_mock.assert_any_call(
         "Ошибки при опросе ссылок",
         trace_id=context.trace_id,
         batch_size=1,

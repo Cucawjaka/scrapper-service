@@ -46,7 +46,7 @@ def test_next_state_with_update(link_poll_state_factory: LinkPollStateFactory) -
     current_time = datetime(2026, 1, 4, tzinfo=UTC)
     last_updated_at = datetime(2026, 1, 5, tzinfo=UTC)
 
-    result = link_poll_state_factory.next_state(
+    result = link_poll_state_factory.next_success_state(
         link=link,
         current_time=current_time,
         previous_state=previous_state,
@@ -72,7 +72,7 @@ def test_next_state_without_update_with_max_interval(
     )
     current_time = datetime(2026, 1, 4, tzinfo=UTC)
 
-    result = link_poll_state_factory.next_state(
+    result = link_poll_state_factory.next_success_state(
         link=link,
         current_time=current_time,
         previous_state=previous_state,
@@ -98,7 +98,7 @@ def test_next_state_without_update_with_linear_interval(
     )
     current_time = datetime(2026, 1, 4, tzinfo=UTC)
 
-    result = link_poll_state_factory.next_state(
+    result = link_poll_state_factory.next_success_state(
         link=link,
         current_time=current_time,
         previous_state=previous_state,
