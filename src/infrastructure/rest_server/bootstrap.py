@@ -8,8 +8,10 @@ from dishka import AsyncContainer
 from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 
-from config import GRPCServerConfig
+from config import AppConfig, GRPCServerConfig, RestServerConfig
 from errors.application import (
     ChatDoesNotExistError,
     ChatIsAlreadyRegisterError,
@@ -18,6 +20,7 @@ from errors.application import (
     LinkIsNotSupportedError,
     NotFoundError,
 )
+from errors.infrastructure import ChatIdMissingError
 from infrastructure.grpc_server.bootstrap import create_server
 from infrastructure.polling_supervisor import PollingSupervisor
 from infrastructure.rest_server.api.chat_router import router as chat_router
@@ -25,12 +28,14 @@ from infrastructure.rest_server.api.link_router import router as link_router
 from infrastructure.rest_server.exception_handlers import (
     chat_does_not_exist_exception_handler,
     chat_is_already_register_exception_handler,
+    chat_is_missing_error_handler,
     link_is_already_tracked_exception_handler,
     link_is_incorrect_exception_handler,
     link_is_not_supported_exception_handler,
     not_found_exception_handler,
     validation_exception_handler,
 )
+from infrastructure.rest_server.limiter.limiter import limiter, setup_rate_limits
 from infrastructure.rest_server.middlewares.log import log_middleware
 from infrastructure.runners.notify import NotifyRunner
 
@@ -41,9 +46,7 @@ def create_lifespan(
     container: AsyncContainer,
     polling_supervisor: PollingSupervisor,
     notify_runner: NotifyRunner,
-    *,
-    test_mode: bool = False,
-    grpc_mode: bool = False,
+    app_config: AppConfig,
 ) -> Callable[[FastAPI], contextlib.AbstractAsyncContextManager[None]]:
     """Создает lifespan для FastAPI приложения.
 
@@ -51,8 +54,7 @@ def create_lifespan(
         container (AsyncContainer): IoC контейнер
         polling_supervisor (PollingSupervisor): диспетчер поллинга ссылок
         notify_runner (NotifyRunner): диспетчер отправки уведомлений
-        test_mode (bool): флаг тестового режима
-        grpc_mode (bool): флаг gRPC режима
+        app_config (AppConfig): класс с конфигурацией приложения
 
     Returns:
         Callable[[FastAPI], contextlib.AbstractAsyncContextManager[None]]:
@@ -65,11 +67,11 @@ def create_lifespan(
         grpc_server = None
 
         try:
-            if not test_mode:
+            if not app_config.test_mode:
                 polling_supervisor.start()
                 notify_runner.start(container=container)
 
-            if grpc_mode:
+            if app_config.grpc_server_mode:
                 grpc_config = await container.get(GRPCServerConfig)
                 grpc_server = create_server(
                     container=container, grpc_endpoint=grpc_config.grpc_server_endpoint
@@ -82,7 +84,7 @@ def create_lifespan(
 
             yield
         finally:
-            if not test_mode:
+            if not app_config.test_mode:
                 try:
                     await notify_runner.stop()
                 except Exception:
@@ -93,7 +95,7 @@ def create_lifespan(
                 except Exception:
                     logger.exception("Ошибка при остановке polling_supervisor")
 
-            if grpc_mode and grpc_server is not None:
+            if app_config.grpc_server_mode and grpc_server is not None:
                 try:
                     await grpc_server.stop(None)
                     logger.info("gRPC сервер остановлен")
@@ -112,9 +114,8 @@ def create_app(
     polling_supervisor: PollingSupervisor,
     notify_runner: NotifyRunner,
     container: AsyncContainer,
-    *,
-    test_mode: bool = False,
-    grpc_mode: bool = False,
+    app_config: AppConfig,
+    rest_server_config: RestServerConfig,
 ) -> FastAPI:
     """Создает FastAPI приложение с настроенным lifespan.
 
@@ -122,8 +123,8 @@ def create_app(
         container (AsyncContainer): IoC контейнер
         polling_supervisor (PollingSupervisor): диспетчер поллинга ссылок
         notify_runner (NotifyRunner): диспетчер отправки уведомлений
-        test_mode (bool): флаг тестового режима
-        grpc_mode (bool): флаг gRPC режима
+        app_config (AppConfig): класс с конфигурацией приложения
+        rest_server_config (RestServerConfig): класс с конфигурацией веб сервера
 
     Returns:
         FastAPI: FastAPI приложение
@@ -134,8 +135,7 @@ def create_app(
             container=container,
             polling_supervisor=polling_supervisor,
             notify_runner=notify_runner,
-            test_mode=test_mode,
-            grpc_mode=grpc_mode,
+            app_config=app_config,
         ),
         docs_url="/docs",
         title="Scrapper Service",
@@ -161,5 +161,11 @@ def create_app(
         link_is_not_supported_exception_handler
     )
     app.exception_handler(LinkIsIncorrectError)(link_is_incorrect_exception_handler)
+    app.exception_handler(ChatIdMissingError)(chat_is_missing_error_handler)
+    app.exception_handler(RateLimitExceeded)(_rate_limit_exceeded_handler)
+
+    setup_rate_limits(config=rest_server_config)
+    limiter.enabled = app_config.limiter_mode
+    app.state.limiter = limiter
 
     return app
