@@ -45,7 +45,7 @@ def test_format_github_with_events(formatter_service: FormatterService) -> None:
             ),
             GithubEventDTO(
                 type=GithubEventType.ISSUE,
-                username="hubot",
+                username="octocat",
                 created_at=created_at,
                 preview="Application crashes on startup",
                 event_name="Startup crash",
@@ -57,11 +57,12 @@ def test_format_github_with_events(formatter_service: FormatterService) -> None:
 
     assert result == (
         "Обновление по ссылке https://github.com/octocat/Hello-World!\n"
+        "Автор: octocat\n"
         "События:\n"
-        f"- pull_request создано octocat в {created_at}\n"
+        f"- pull_request создано в {created_at}\n"
         " Название pull_request: Fix notification bug\n"
         "  Предпросмотр: Fix bug in notification flow\n"
-        f"- issue создано hubot в {created_at}\n"
+        f"- issue создано в {created_at}\n"
         " Название issue: Startup crash\n"
         "  Предпросмотр: Application crashes on startup"
     )
@@ -87,7 +88,7 @@ def test_format_stackoverflow_with_events(
             ),
             StackoverflowEventDTO(
                 type=StackoverflowEventType.COMMENT,
-                username="bob",
+                username="alice",
                 created_at=created_at,
                 preview="Try using a separate worker",
                 topic="How to send notifications?",
@@ -99,11 +100,12 @@ def test_format_stackoverflow_with_events(
 
     assert result == (
         "Обновление по ссылке https://stackoverflow.com/questions/1/example!\n"
+        "Автор: alice\n"
         "Тема вопроса: How to send notifications?\n"
         "События:\n"
-        f"- answer создано alice в {created_at}\n"
+        f"- answer создано в {created_at}\n"
         "  Предпросмотр: You should use asyncio.gather here\n"
-        f"- comment создано bob в {created_at}\n"
+        f"- comment создано в {created_at}\n"
         "  Предпросмотр: Try using a separate worker"
     )
 

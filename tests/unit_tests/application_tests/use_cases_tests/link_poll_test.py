@@ -52,6 +52,7 @@ async def test_execute(  # noqa: PLR0913
             url=link.url,
             tg_chat_ids=[1],
             description="message",
+            author="test",
         )
     ]
 

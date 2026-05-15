@@ -19,12 +19,14 @@ async def test_add(
             url="https://github.com/octocat/Hello-World",
             tg_chat_ids=[1, 2],
             description="message 1",
+            author="test1",
         ),
         LinkNotifyDTO(
             link_id="2",
             url="https://github.com/octocat/Spoon-Knife",
             tg_chat_ids=[3],
             description="message 2",
+            author="test2",
         ),
     ]
 
@@ -37,6 +39,7 @@ async def test_add(
             "url": "https://github.com/octocat/Hello-World",
             "tg_chat_ids": [1, 2],
             "description": "message 1",
+            "author": "test1",
         },
         is_processed=False,
     )
@@ -47,6 +50,7 @@ async def test_add(
             "url": "https://github.com/octocat/Spoon-Knife",
             "tg_chat_ids": [3],
             "description": "message 2",
+            "author": "test2",
         },
         is_processed=False,
     )
@@ -63,12 +67,14 @@ async def test_get_notifications_to_send(
             url="https://github.com/octocat/Hello-World",
             tg_chat_ids=[1],
             description="message 1",
+            author="test1",
         ),
         LinkNotifyDTO(
             link_id="2",
             url="https://github.com/octocat/Spoon-Knife",
             tg_chat_ids=[2],
             description="message 2",
+            author="test2",
         ),
     ]
 
@@ -84,6 +90,7 @@ async def test_get_notifications_to_send(
                 "url": "https://github.com/octocat/Hello-World",
                 "tg_chat_ids": [1],
                 "description": "message 1",
+                "author": "test1",
             },
             is_processed=False,
         ),
@@ -94,6 +101,7 @@ async def test_get_notifications_to_send(
                 "url": "https://github.com/octocat/Spoon-Knife",
                 "tg_chat_ids": [2],
                 "description": "message 2",
+                "author": "test2",
             },
             is_processed=False,
         ),
@@ -111,12 +119,14 @@ async def test_mark_as_processed(
             url="https://github.com/octocat/Hello-World",
             tg_chat_ids=[1],
             description="message 1",
+            author="test1",
         ),
         LinkNotifyDTO(
             link_id="2",
             url="https://github.com/octocat/Spoon-Knife",
             tg_chat_ids=[2],
             description="message 2",
+            author="test2",
         ),
     ]
 
@@ -130,6 +140,7 @@ async def test_mark_as_processed(
             "url": "https://github.com/octocat/Hello-World",
             "tg_chat_ids": [1],
             "description": "message 1",
+            "author": "test1",
         },
         is_processed=True,
     )
@@ -140,6 +151,7 @@ async def test_mark_as_processed(
             "url": "https://github.com/octocat/Spoon-Knife",
             "tg_chat_ids": [2],
             "description": "message 2",
+            "author": "test2",
         },
         is_processed=False,
     )

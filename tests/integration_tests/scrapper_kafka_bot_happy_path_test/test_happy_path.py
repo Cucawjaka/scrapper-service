@@ -11,8 +11,9 @@ VERIFY_RETRY_SECONDS = 2.0
 EXPECTED_TELEGRAM_MESSAGE = (
     "Ссылка обновлена: https://github.com/octocat/Hello-World. "
     "Обновление по ссылке https://github.com/octocat/Hello-World!\n"
+    "Автор: octocat\n"
     "События:\n"
-    "- issue создано octocat в 2026-04-20 12:00:00+00:00\n"
+    "- issue создано в 2026-04-20 12:00:00+00:00\n"
     " Название issue: test-title\n"
     "  Предпросмотр: test-body"
 )

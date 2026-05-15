@@ -24,6 +24,11 @@
       "doc": "превью изменений по ссылке"
     },
     {
+      "name": "author",
+      "type": "string",
+      "doc": "автор события"
+    },
+    {
       "name": "tgChatIds",
       "type": {
         "type": "array",

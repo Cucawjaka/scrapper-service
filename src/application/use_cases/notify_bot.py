@@ -56,6 +56,7 @@ class NotifyBotUseCase:
                     url=cast(str, notification.payload["url"]),
                     tg_chat_ids=cast(list[int], notification.payload["tg_chat_ids"]),
                     description=cast(str, notification.payload["description"]),
+                    author=cast(str, notification.payload.get("author") or ""),
                 ),
                 context=context,
             )

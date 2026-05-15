@@ -20,6 +20,7 @@ async def test_send_link_update(
         event_id=1,
         link_id="1",
         url="http://example.com",
+        author="test",
         tg_chat_ids=[1, 2],
         description="test",
     )
@@ -44,4 +45,5 @@ async def test_send_link_update(
     assert deserialized_msg["url"] == dto.url
     assert deserialized_msg["description"] == dto.description
     assert deserialized_msg["tgChatIds"] == dto.tg_chat_ids
+    assert deserialized_msg["author"] == dto.author
     assert deserialized_msg["trace_id"] == context.trace_id

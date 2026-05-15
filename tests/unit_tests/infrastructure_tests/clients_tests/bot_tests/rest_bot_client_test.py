@@ -13,6 +13,7 @@ notify_dto = NotifyEventDTO(
     link_id="1",
     url="https://github.com/octocat/Hello-World",
     tg_chat_ids=[1, 2],
+    author="test",
 )
 
 

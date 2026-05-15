@@ -22,6 +22,7 @@ class LinkNotifyDTO:
     link_id: str
     url: str
     tg_chat_ids: list[int]
+    author: str
     description: str = field(default="Получено обновление по ссылке")
 
     def to_dict(self) -> dict[str, str | list[int]]:
@@ -36,6 +37,7 @@ class LinkNotifyDTO:
             "url": self.url,
             "tg_chat_ids": self.tg_chat_ids,
             "description": self.description,
+            "author": self.author,
         }
 
 
@@ -46,6 +48,7 @@ class NotifyEventPayload(TypedDict):
     id: str
     url: str
     description: str
+    author: str
     tgChatIds: list[int]
     trace_id: str
 
@@ -57,5 +60,6 @@ class NotifyEventDTO:
     event_id: int
     link_id: str
     url: str
+    author: str
     tg_chat_ids: list[int]
     description: str = field(default="Получено обновление по ссылке")

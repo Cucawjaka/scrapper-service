@@ -38,6 +38,7 @@ class KafkaBotClient:
                 "id": notify_dto.link_id,
                 "url": notify_dto.url,
                 "description": notify_dto.description,
+                "author": notify_dto.author,
                 "tgChatIds": notify_dto.tg_chat_ids,
                 "trace_id": context.trace_id,
             }

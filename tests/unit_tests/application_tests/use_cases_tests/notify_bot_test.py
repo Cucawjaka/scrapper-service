@@ -50,12 +50,14 @@ async def test_execute(
         "url": "https://github.com/octocat/Hello-World",
         "tg_chat_ids": [1, 2],
         "description": "message 1",
+        "author": "test1",
     }
     payload2: dict[str, Any] = {
         "link_id": "2",
         "url": "https://github.com/octocat/Spoon-Knife",
         "tg_chat_ids": [3],
         "description": "message 2",
+        "author": "test2",
     }
 
     notifications = [

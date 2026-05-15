@@ -43,11 +43,12 @@ class FormatterService:
 
         return (
             f"Обновление по ссылке {link_dto.link.url}!\n"
+            f"Автор: {events[0].username}\n"
             f"Тема вопроса: {topic}\n"
             f"События:\n"
             + "\n".join(
                 (
-                    f"- {event.type} создано {event.username} в {event.created_at}"
+                    f"- {event.type} создано в {event.created_at}"
                     f"\n  Предпросмотр: {event.preview}"
                 )
                 for event in events
@@ -62,11 +63,16 @@ class FormatterService:
         if not events:
             return f"Обновление по ссылке {link_dto.link.url}"
 
-        return f"Обновление по ссылке {link_dto.link.url}!\n" f"События:\n" + "\n".join(
-            (
-                f"- {event.type} создано {event.username} в {event.created_at}"
-                f"\n Название {event.type}: {event.event_name}"
-                f"\n  Предпросмотр: {event.preview}"
+        return (
+            f"Обновление по ссылке {link_dto.link.url}!\n"
+            f"Автор: {events[0].username}\n"
+            f"События:\n"
+            + "\n".join(
+                (
+                    f"- {event.type} создано в {event.created_at}"
+                    f"\n Название {event.type}: {event.event_name}"
+                    f"\n  Предпросмотр: {event.preview}"
+                )
+                for event in events
             )
-            for event in events
         )

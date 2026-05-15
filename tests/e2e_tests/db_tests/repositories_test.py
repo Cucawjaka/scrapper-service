@@ -45,6 +45,7 @@ def payloads() -> list[LinkNotifyDTO]:
         url="https://github.com/octocat/Hello-World",
         tg_chat_ids=[1, 2],
         description="message 1",
+        author="test1",
     )
 
     payload2 = LinkNotifyDTO(
@@ -52,6 +53,7 @@ def payloads() -> list[LinkNotifyDTO]:
         url="https://github.com/octocat/Spoon-Knife",
         tg_chat_ids=[3],
         description="message 2",
+        author="test2",
     )
     return [payload1, payload2]
 
@@ -435,6 +437,7 @@ async def test_get_notifications_to_send(
         url="https://github.com/octocat/test-repo",
         tg_chat_ids=[4],
         description="message 3",
+        author="test3",
     )
     payloads.append(payload3)
 
