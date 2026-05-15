@@ -163,4 +163,4 @@ Run cache tests:
       echo "$CI_JOB_TOKEN" | docker login gitlab.education.tbank.ru:443 -u gitlab-ci-token --password-stdin
   script:
     - |
-      poetry run pytest tests -m "cache_tests"
+      poetry run pytest tests -m "cache_test"
