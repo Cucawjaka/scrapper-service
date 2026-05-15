@@ -4,11 +4,15 @@ from confluent_kafka import KafkaException
 from confluent_kafka.admin import AdminClient
 from confluent_kafka.cimpl import NewTopic
 
-from src.config import KafkaConfig, NotifyBotConfig
+from src.config import KafkaConfig, TopicsConfig
 
-NUM_PARTITIONS = 10
+REGULAR_NUM_PARTITIONS = 10
+DLQ_NUM_PARTITIONS = 1
 
-RETENTION_MS = 24 * 60 * 60 * 1000
+REGULAR_RETENTION_MS = 24 * 60 * 60 * 1000
+DLQ_RETENTION_MS = 31 * 24 * 60 * 60 * 1000
+
+DLQ_SUFFIX = "-dlq"
 
 logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s")
 logging.getLogger().setLevel(logging.INFO)
@@ -16,10 +20,24 @@ logging.getLogger().setLevel(logging.INFO)
 logger = logging.getLogger(__name__)
 
 
+def _build_topic(topic_name: str, replication_factor: int) -> NewTopic:
+    is_dlq = topic_name.endswith(DLQ_SUFFIX)
+
+    return NewTopic(
+        topic=topic_name,
+        num_partitions=DLQ_NUM_PARTITIONS if is_dlq else REGULAR_NUM_PARTITIONS,
+        replication_factor=replication_factor,
+        config={
+            "cleanup.policy": "delete",
+            "retention.ms": str(DLQ_RETENTION_MS if is_dlq else REGULAR_RETENTION_MS),
+        },
+    )
+
+
 def create_notification_topics() -> None:
     """Создает топик в кафке для хранения уведомлений."""
     kafka_config = KafkaConfig()
-    notify_config = NotifyBotConfig()
+    topics_config = TopicsConfig()
 
     admin = AdminClient(
         {
@@ -28,37 +46,18 @@ def create_notification_topics() -> None:
         }
     )
 
-    topic_name = notify_config.kafka_notification_topic_name
-    dlq_topic_name = topic_name + "-dlq"
-
     topics: dict[str, NewTopic] = {}
 
     metadata = admin.list_topics(timeout=10)
-    if topic_name in metadata.topics:
-        logger.info(f"Топик {topic_name} уже существует")
-    else:
-        topics[topic_name] = NewTopic(
-            topic=topic_name,
-            num_partitions=NUM_PARTITIONS,
-            replication_factor=kafka_config.replication_factor,
-            config={
-                "cleanup.policy": "delete",
-                "retention.ms": str(RETENTION_MS),
-            },
-        )
 
-    if dlq_topic_name in metadata.topics:
-        logger.info(f"Топик {dlq_topic_name} уже существует")
-    else:
-        topics[dlq_topic_name] = NewTopic(
-            topic=dlq_topic_name,
-            num_partitions=1,
-            replication_factor=kafka_config.replication_factor,
-            config={
-                "cleanup.policy": "delete",
-                "retention.ms": str(RETENTION_MS * 31),
-            },
-        )
+    for topic_name in topics_config.topics:
+        if topic_name in metadata.topics:
+            logger.info(f"Топик {topic_name} уже существует")
+        else:
+            topics[topic_name] = _build_topic(
+                topic_name=topic_name,
+                replication_factor=kafka_config.replication_factor,
+            )
 
     if not topics:
         return

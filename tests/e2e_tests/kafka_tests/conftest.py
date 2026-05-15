@@ -74,7 +74,6 @@ def migrations_image() -> Generator[DockerImage, None, None]:
 @pytest.fixture(scope="session")
 def apply_migrations(
     kafka_config: KafkaConfig,  # noqa: ARG001
-    notify_config: NotifyBotConfig,
     migrations_image: DockerImage,
     network: Network,
 ) -> Generator[None, None, None]:
@@ -84,8 +83,8 @@ def apply_migrations(
         .with_network(network=network)
         .with_env("KAFKA_BOOTSTRAP_SERVERS", "kafka:9092")
         .with_env(
-            "KAFKA_NOTIFICATION_TOPIC_NAME",
-            f"{notify_config.kafka_notification_topic_name}",
+            "TOPICS",
+            '["link.processed-updates","link.processed-updates-dlq","link.raw-updates","link.raw-updates-dlq"]',
         )
     )
 

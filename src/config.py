@@ -210,3 +210,9 @@ class CircuitBreakerConfig(BaseConfig):
     sliding_window_size_seconds: int = Field(default=10)
     wait_duration_in_open_state: int = Field(default=1)
     wait_duration_in_half_open_state: int = Field(default=1)
+
+
+class TopicsConfig(BaseConfig):
+    """Класс с настройками миграций в кафке."""
+
+    topics: list[str] = Field(default=...)
