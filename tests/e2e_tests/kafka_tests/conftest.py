@@ -27,7 +27,7 @@ ROOT_PATH = Path(__file__).resolve().parents[3]
 @pytest.fixture(scope="session")
 def notify_config() -> NotifyBotConfig:
     """Конфиг с конфигурацией отправки уведомлений в бот."""
-    return NotifyBotConfig()
+    return NotifyBotConfig(kafka_notification_topic_name="link.raw-updates")
 
 
 @pytest.fixture(scope="session")
