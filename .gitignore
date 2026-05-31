@@ -13,3 +13,6 @@ __pycache__
 
 !/tests/performance_tests/results/*.json
 !/tests/performance_tests/compose/.env
+
+!/dashboards/business/business.json
+!/dashboards/standard/standard.json
