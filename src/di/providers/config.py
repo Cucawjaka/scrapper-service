@@ -9,6 +9,7 @@ from config import (
     GRPCServerConfig,
     HTTPClientsConfig,
     KafkaConfig,
+    MetricsConfig,
     NotifyBotConfig,
     PollingConfig,
     RestServerConfig,
@@ -181,6 +182,21 @@ class ConfigProvider(Provider):
         """
         try:
             config = CircuitBreakerConfig()
+        except Exception as e:
+            logger.exception("Ошибка при загрузке конфигурации", error=str(e))
+            raise
+        return config
+
+    @provide(scope=Scope.APP)
+    def metrics_config(self) -> MetricsConfig:
+        """Создает и возвращает экземпляр, содержащий настройки сбора метрик.
+
+        Returns
+            MetricsConfig: объект с настройками сбора метрик.
+
+        """
+        try:
+            config = MetricsConfig()
         except Exception as e:
             logger.exception("Ошибка при загрузке конфигурации", error=str(e))
             raise

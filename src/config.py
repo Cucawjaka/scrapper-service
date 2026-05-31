@@ -22,6 +22,7 @@ class AppConfig(BaseConfig):
 
     test_mode: bool = Field(default=False)
     grpc_server_mode: bool = Field(default=False)
+    monitoring_model: Literal["PULL", "PUSH"] = Field(default="PULL")
     db_access_type: Literal["ORM", "SQL", "IN_MEMORY"] = Field(default="IN_MEMORY")
     bot_access_type: Literal["REST", "MESSAGE_QUEUE", "GRPC"] = Field(default="REST")
     bot_fallback_access_type: Literal["REST", "MESSAGE_QUEUE", "GRPC"] = Field(
@@ -216,3 +217,12 @@ class TopicsConfig(BaseConfig):
     """Класс с настройками миграций в кафке."""
 
     topics: list[str] = Field(default=...)
+
+
+class MetricsConfig(BaseConfig):
+    """Класс с настройками сбора метрик."""
+
+    links_on_track_metrics_update_interval_s: int = Field(default=60)
+    pushgateway_url: str = Field(default="http://pushgateway:9091")
+    job: str = Field(default="scrapper-service")
+    push_metrics_interval_s: int = Field(default=60)
