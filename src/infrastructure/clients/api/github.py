@@ -17,6 +17,7 @@ from errors.application import (
 )
 from errors.infrastructure import RetryableHTTPError
 from infrastructure.clients.api.protected_http_client import ProtectedHTTPClient
+from infrastructure.metrics.metrics import observe_request_duration
 
 logger = structlog.get_logger()
 
@@ -44,6 +45,7 @@ class GitHubAPIClient:
                 msg = f"Непредвиденный статус код {response.status_code}"
                 raise IntegrationError(msg)
 
+    @observe_request_duration(scope="external_source", scope_type="github.com")
     async def get(self, link: GitHubLink) -> GithubCheckUpdateDTO:
         """Возвращает время уведомления, связанное с ссылкой.
 
@@ -83,6 +85,7 @@ class GitHubAPIClient:
             ),
         )
 
+    @observe_request_duration(scope="external_source", scope_type="github.com")
     async def get_events(
         self, link: GitHubLink, fromdate: datetime
     ) -> tuple[GithubAPIContentDTO, ...]:

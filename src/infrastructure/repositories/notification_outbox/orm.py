@@ -6,6 +6,7 @@ from application.dto.notification import LinkNotifyDTO
 from application.dto.notification_outbox import NotificationOutboxDTO
 from errors.application import IntegrationError
 from infrastructure.db.models.notification_outbox import NotificationOutboxModel
+from infrastructure.metrics.metrics import observe_request_duration
 
 
 class NotificationOutboxORMRepository:
@@ -14,6 +15,7 @@ class NotificationOutboxORMRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
+    @observe_request_duration(scope="database", scope_type="notifications_outbox.add")
     async def add(self, payloads: list[LinkNotifyDTO]) -> None:
         """Сохраняет новые записи в outbox.
 
@@ -43,6 +45,9 @@ class NotificationOutboxORMRepository:
             msg = f"Ошибка при работе с базой данных {e}"
             raise IntegrationError(msg=msg) from e
 
+    @observe_request_duration(
+        scope="database", scope_type="notifications_outbox.get_notifications_to_send"
+    )
     async def get_notifications_to_send(
         self,
         batch_size: int = 200,
@@ -82,6 +87,9 @@ class NotificationOutboxORMRepository:
             msg = f"Ошибка при работе с базой данных {e}"
             raise IntegrationError(msg=msg) from e
 
+    @observe_request_duration(
+        scope="database", scope_type="notifications_outbox.mark_as_processed"
+    )
     async def mark_as_processed(self, outbox_ids: list[int]) -> None:
         """Помечает записи как обработанные.
 

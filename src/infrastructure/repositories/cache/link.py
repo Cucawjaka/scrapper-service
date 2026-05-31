@@ -4,6 +4,7 @@ from glide import ExpirySet, ExpiryType, GlideError
 from glide.glide_client import BaseClient
 
 from errors.application import IntegrationError
+from infrastructure.metrics.metrics import observe_request_duration
 from infrastructure.schemas.schemas import ListLinksResponse
 
 
@@ -28,6 +29,7 @@ class ListLinksResponseValkeyRepository:
 
         return max(1, self._ttl_seconds + jitter)
 
+    @observe_request_duration(scope="cache", scope_type="get list-links-response")
     async def get_links_by_chat_id(self, chat_id: int) -> ListLinksResponse | None:
         """Получает результат выполнения запроса GET /list.
 
@@ -53,6 +55,7 @@ class ListLinksResponseValkeyRepository:
             return None
         return ListLinksResponse.model_validate_json(result_bytes)
 
+    @observe_request_duration(scope="cache", scope_type="set list-links-response")
     async def set_links_by_chat_id(
         self, chat_id: int, list_link_response: ListLinksResponse
     ) -> None:
@@ -81,6 +84,7 @@ class ListLinksResponseValkeyRepository:
             msg = f"Ошибка при сохранении данных в кэш для ключа {cache_key}: {e}"
             raise IntegrationError(msg) from e
 
+    @observe_request_duration(scope="cache", scope_type="delete list-links-response")
     async def invalidate_cache_by_chat_id(self, chat_id: int) -> None:
         """Удаляет кэш результата выполнения запроса GET /list.
 

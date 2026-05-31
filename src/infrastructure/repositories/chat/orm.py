@@ -15,6 +15,7 @@ from errors.application import (
 )
 from infrastructure.db.models.chats import ChatModel
 from infrastructure.db.models.subscriptions import SubscriptionModel
+from infrastructure.metrics.metrics import observe_request_duration
 
 
 class ChatORMRepository:
@@ -23,6 +24,7 @@ class ChatORMRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
+    @observe_request_duration(scope="database", scope_type="chats.add")
     async def add(self, chat_id: int) -> ChatDTO:
         """Сохраняет чат.
 
@@ -57,6 +59,7 @@ class ChatORMRepository:
             msg = f"Ошибка при работе с базой данных {e}"
             raise IntegrationError(msg=msg) from e
 
+    @observe_request_duration(scope="database", scope_type="chats.delete")
     async def delete(self, chat_id: int) -> None:
         """Удаляет чат.
 
@@ -78,6 +81,7 @@ class ChatORMRepository:
             msg = f"Ошибка при работе с базой данных {e}"
             raise IntegrationError(msg=msg) from e
 
+    @observe_request_duration(scope="database", scope_type="chats.ensure_exists")
     async def ensure_exists(self, chat_id: int) -> bool:
         """Проверяет существование чата в текущей транзакции.
 
@@ -102,6 +106,7 @@ class ChatORMRepository:
         else:
             return chat is not None
 
+    @observe_request_duration(scope="database", scope_type="chats.get_all_by_link")
     async def get_all_by_links(self, link_urls: Iterable[str]) -> dict[str, list[int]]:
         """Получает все чаты, связанные с указанными ссылками.
 

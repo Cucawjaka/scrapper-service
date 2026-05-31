@@ -13,6 +13,7 @@ from domain.links.stackoverflow import StackoverflowLink
 from errors.application import IntegrationError, LinkIsNotSupportedError
 from errors.infrastructure import RetryableHTTPError
 from infrastructure.clients.api.protected_http_client import ProtectedHTTPClient
+from infrastructure.metrics.metrics import observe_request_duration
 
 logger = structlog.get_logger()
 
@@ -75,6 +76,7 @@ class StackoverflowAPIClient:
                 msg = f"Непредвиденный статус код {response.status_code}"
                 raise IntegrationError(msg)
 
+    @observe_request_duration(scope="external_source", scope_type="stackoverflow.com")
     async def get(self, link: StackoverflowLink) -> StackoverflowCheckUpdateDTO:
         """Возвращает информацию о последнем обновлении вопроса StackOverflow.
 
@@ -121,6 +123,7 @@ class StackoverflowAPIClient:
             ),
         )
 
+    @observe_request_duration(scope="external_source", scope_type="stackoverflow.com")
     async def get_comments(
         self,
         link: StackoverflowLink,
@@ -174,6 +177,7 @@ class StackoverflowAPIClient:
             events.append(event)
         return tuple(events)
 
+    @observe_request_duration(scope="external_source", scope_type="stackoverflow.com")
     async def get_answers(
         self,
         link: StackoverflowLink,

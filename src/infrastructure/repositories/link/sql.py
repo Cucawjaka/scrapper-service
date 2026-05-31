@@ -2,7 +2,12 @@ from datetime import datetime, timedelta
 
 import asyncpg
 
-from application.dto.link import LinkDTO, LinkPollStateDTO, LinkToDeleteDTO
+from application.dto.link import (
+    LinkDTO,
+    LinkPollStateDTO,
+    LinkToDeleteDTO,
+    TrackedLinksCountDTO,
+)
 from application.factories.link import LinkFactory
 from domain.links.abstract import AbstractLink
 from errors.application import (
@@ -10,6 +15,7 @@ from errors.application import (
     LinkDoesNotExistError,
     LinkIsAlreadyTrackedError,
 )
+from infrastructure.metrics.metrics import observe_request_duration
 
 
 class LinkSQLRepository:
@@ -25,6 +31,7 @@ class LinkSQLRepository:
         self._link_factory = link_factory
         self._lease_time = lease_time
 
+    @observe_request_duration(scope="database", scope_type="links.add")
     async def add(self, link: LinkDTO, poll_state: LinkPollStateDTO) -> None:
         """Сохраняет ссылку.
 
@@ -88,6 +95,7 @@ class LinkSQLRepository:
             msg = f"Ошибка при работе с базой данных {e}"
             raise IntegrationError(msg=msg) from e
 
+    @observe_request_duration(scope="database", scope_type="links.get_all_by_chat_id")
     async def get_all_by_chat_id(self, chat_id: int) -> list[LinkDTO]:
         """Получает все отслеживаемые ссылки для чата.
 
@@ -142,6 +150,7 @@ class LinkSQLRepository:
             msg = f"Ошибка при работе с базой данных {e}"
             raise IntegrationError(msg=msg) from e
 
+    @observe_request_duration(scope="database", scope_type="links.untrack")
     async def untrack(self, link: LinkToDeleteDTO) -> LinkDTO:
         """Удаляет связь ссылки с конкретным чатом.
 
@@ -202,6 +211,7 @@ class LinkSQLRepository:
             msg = f"Ошибка при работе с базой данных {e}"
             raise IntegrationError(msg=msg) from e
 
+    @observe_request_duration(scope="database", scope_type="links.update_poll_states")
     async def update_poll_states(self, links: list[LinkPollStateDTO]) -> None:
         """Обновляет информацию о последнем опросе ссылкок.
 
@@ -270,6 +280,7 @@ class LinkSQLRepository:
             msg = f"Ошибка при работе с базой данных {e}"
             raise IntegrationError(msg=msg) from e
 
+    @observe_request_duration(scope="database", scope_type="links.get_links_to_poll")
     async def get_links_to_poll(
         self, current_time: datetime, batch_size: int
     ) -> dict[AbstractLink, LinkPollStateDTO]:
@@ -330,3 +341,34 @@ class LinkSQLRepository:
             raise IntegrationError(msg=msg) from e
         else:
             return links_to_poll
+
+    async def get_tracked_links_count(self) -> TrackedLinksCountDTO:
+        """Получает количество отслеживаемых ссылок по доменам.
+
+        Returns
+            TrackedLinksCountDTO: DTO для представления информации о количестве ссылок
+
+        Raises
+            IntegrationError: при ошибках интеграции с внешними сервисами
+
+        """
+        try:
+            row: asyncpg.Record | None = await self._connection.fetchrow(
+                r"""
+                    SELECT
+                        COUNT(*) FILTER (WHERE url ILIKE '%github.com%') AS github,
+                        COUNT(*) FILTER (
+                            WHERE url ILIKE '%stackoverflow%'
+                        ) AS stackoverflow
+                """
+            )
+            if row is None:
+                msg = "Ошибка при работе с базой данныx"
+                raise IntegrationError(msg=msg)
+
+            return TrackedLinksCountDTO(
+                github=row["github"], stackoverflow=row["stackoverflow"]
+            )
+        except asyncpg.PostgresError as e:
+            msg = f"Ошибка при работе с базой данных {e}"
+            raise IntegrationError(msg=msg) from e

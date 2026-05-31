@@ -10,6 +10,7 @@ from errors.application import (
     ChatIsAlreadyRegisterError,
     IntegrationError,
 )
+from infrastructure.metrics.metrics import observe_request_duration
 
 
 class ChatSQLRepository:
@@ -18,6 +19,7 @@ class ChatSQLRepository:
     def __init__(self, connection: asyncpg.Connection) -> None:
         self._connection = connection
 
+    @observe_request_duration(scope="database", scope_type="chats.add")
     async def add(self, chat_id: int) -> ChatDTO:
         """Сохраняет чат.
 
@@ -48,6 +50,7 @@ class ChatSQLRepository:
             msg = f"Ошибка при работе с базой данных {e}"
             raise IntegrationError(msg=msg) from e
 
+    @observe_request_duration(scope="database", scope_type="chats.delete")
     async def delete(self, chat_id: int) -> None:
         """Удаляет чат.
 
@@ -70,6 +73,7 @@ class ChatSQLRepository:
             msg = f"Ошибка при работе с базой данных {e}"
             raise IntegrationError(msg=msg) from e
 
+    @observe_request_duration(scope="database", scope_type="chats.ensure_exists")
     async def ensure_exists(self, chat_id: int) -> bool:
         """Проверяет существование чата в текущей транзакции.
 
@@ -95,6 +99,7 @@ class ChatSQLRepository:
         else:
             return row is not None
 
+    @observe_request_duration(scope="database", scope_type="chats.get_all_by_link")
     async def get_all_by_links(self, link_urls: Iterable[str]) -> dict[str, list[int]]:
         """Получает все чаты, связанные с указанными ссылками.
 

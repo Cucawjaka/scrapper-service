@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from errors.application import IntegrationError
 from infrastructure.db.models.subscriptions import SubscriptionModel
 from infrastructure.db.models.tags import TagModel
+from infrastructure.metrics.metrics import observe_request_duration
 
 
 class TagORMRepository:
@@ -14,6 +15,7 @@ class TagORMRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
+    @observe_request_duration(scope="database", scope_type="tags.add_many")
     async def add_many(self, tags: list[str]) -> None:
         """Сохраняет теги в бд.
 
@@ -42,6 +44,9 @@ class TagORMRepository:
             msg = f"Ошибка при работе с базой данных {e}"
             raise IntegrationError(msg=msg) from e
 
+    @observe_request_duration(
+        scope="database", scope_type="tags.get_by_chat_id_and_link_url"
+    )
     async def get_by_chat_id_and_link_url(
         self,
         chat_id: int,
@@ -64,6 +69,7 @@ class TagORMRepository:
             msg = f"Ошибка при работе с базой данных {e}"
             raise IntegrationError(msg=msg) from e
 
+    @observe_request_duration(scope="database", scope_type="tags.delete")
     async def delete(self, tag: str) -> None:
         """Удаляет тег.
 
@@ -80,6 +86,7 @@ class TagORMRepository:
             msg = f"Ошибка при работе с базой данных {e}"
             raise IntegrationError(msg=msg) from e
 
+    @observe_request_duration(scope="database", scope_type="tags.update")
     async def update(self, old_tag: str, new_tag: str) -> None:
         """Обновляет тег.
 
