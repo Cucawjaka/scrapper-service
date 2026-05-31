@@ -72,7 +72,9 @@ def create_lifespan(  # noqa: C901
     """
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:  # noqa: ARG001, C901, PLR0912
+    async def lifespan(  # noqa: C901, PLR0912
+        app: FastAPI,  # noqa: ARG001
+    ) -> AsyncGenerator[None, None]:
         grpc_server = None
 
         try:
