@@ -47,6 +47,8 @@ def client(mocker: MockerFixture) -> Generator[TestClient, None, None]:
     app = create_app(
         polling_supervisor=polling_supervisor,
         notify_runner=notify_runner,
+        tracked_links_metrics_runner=mocker.Mock(),
+        pushgateway_metrics_runner=mocker.Mock(),
         container=container,
         app_config=app_config,
         rest_server_config=rest_server_config,
@@ -90,6 +92,8 @@ def client_with_limiter(mocker: MockerFixture) -> Generator[TestClient, None, No
     app = create_app(
         polling_supervisor=polling_supervisor,
         notify_runner=notify_runner,
+        tracked_links_metrics_runner=mocker.Mock(),
+        pushgateway_metrics_runner=mocker.Mock(),
         container=container,
         app_config=app_config,
         rest_server_config=rest_server_config,

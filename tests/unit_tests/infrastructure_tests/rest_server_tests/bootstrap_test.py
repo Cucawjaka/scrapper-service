@@ -29,6 +29,8 @@ async def test_create_lifespan_in_test_mode(mocker: MockerFixture) -> None:
     lifespan = create_lifespan(
         container=container,
         polling_supervisor=polling_supervisor,
+        tracked_links_metrics_runner=mocker.Mock(),
+        pushgateway_metrics_runner=mocker.Mock(),
         notify_runner=notify_runner,
         app_config=app_config,
     )
@@ -76,6 +78,8 @@ def test_lifespan(mocker: MockerFixture) -> None:
     app = create_app(
         polling_supervisor=polling_supervisor,
         notify_runner=notify_runner,
+        tracked_links_metrics_runner=mocker.Mock(),
+        pushgateway_metrics_runner=mocker.Mock(),
         container=container,
         app_config=app_config,
         rest_server_config=rest_server_config,
@@ -126,7 +130,9 @@ def test_lifespan_with_errors(mocker: MockerFixture) -> None:
     app = create_app(
         polling_supervisor,
         notify_runner,
-        container,
+        tracked_links_metrics_runner=mocker.Mock(),
+        pushgateway_metrics_runner=mocker.Mock(),
+        container=container,
         app_config=app_config,
         rest_server_config=rest_server_config,
     )
@@ -162,9 +168,13 @@ def test_create_app(mocker: MockerFixture) -> None:
 
     rest_server_config = mocker.Mock()
 
+    tracked_links_metrics_runner_mock = mocker.Mock()
+    pushgateway_metrics_runner_mock = mocker.Mock()
     create_app(
         polling_supervisor=polling_supervisor,
         notify_runner=notify_runner,
+        tracked_links_metrics_runner=tracked_links_metrics_runner_mock,
+        pushgateway_metrics_runner=pushgateway_metrics_runner_mock,
         container=container,
         app_config=app_config,
         rest_server_config=rest_server_config,
@@ -173,11 +183,13 @@ def test_create_app(mocker: MockerFixture) -> None:
     create_lifespan_mock.assert_called_once_with(
         container=container,
         polling_supervisor=polling_supervisor,
+        tracked_links_metrics_runner=tracked_links_metrics_runner_mock,
+        pushgateway_metrics_runner=pushgateway_metrics_runner_mock,
         notify_runner=notify_runner,
         app_config=app_config,
     )
     setup_dishka_mock.assert_called_once_with(container=container, app=app_mock)
 
     app_mock.middleware.assert_called_once_with("http")
-    assert app_mock.include_router.call_count == 2  # noqa: PLR2004
+    assert app_mock.include_router.call_count == 3  # noqa: PLR2004
     assert app_mock.exception_handler.call_count == 9  # noqa: PLR2004

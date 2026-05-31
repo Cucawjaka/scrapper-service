@@ -8,6 +8,7 @@ from dishka import AsyncContainer
 from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
+from prometheusrock import PrometheusMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
@@ -25,6 +26,7 @@ from infrastructure.grpc_server.bootstrap import create_server
 from infrastructure.polling_supervisor import PollingSupervisor
 from infrastructure.rest_server.api.chat_router import router as chat_router
 from infrastructure.rest_server.api.link_router import router as link_router
+from infrastructure.rest_server.api.metrics_router import router as metrics_router
 from infrastructure.rest_server.exception_handlers import (
     chat_does_not_exist_exception_handler,
     chat_is_already_register_exception_handler,
@@ -38,14 +40,18 @@ from infrastructure.rest_server.exception_handlers import (
 from infrastructure.rest_server.limiter.limiter import limiter, setup_rate_limits
 from infrastructure.rest_server.middlewares.log import log_middleware
 from infrastructure.runners.notify import NotifyRunner
+from infrastructure.runners.pushgateway_metrics import PushgatewayMetricsRunner
+from infrastructure.runners.tracked_links_metrics import TrackedLinksMetricsRunner
 
 logger = structlog.get_logger(__name__)
 
 
-def create_lifespan(
+def create_lifespan(  # noqa: C901
     container: AsyncContainer,
     polling_supervisor: PollingSupervisor,
     notify_runner: NotifyRunner,
+    tracked_links_metrics_runner: TrackedLinksMetricsRunner,
+    pushgateway_metrics_runner: PushgatewayMetricsRunner,
     app_config: AppConfig,
 ) -> Callable[[FastAPI], contextlib.AbstractAsyncContextManager[None]]:
     """Создает lifespan для FastAPI приложения.
@@ -54,6 +60,9 @@ def create_lifespan(
         container (AsyncContainer): IoC контейнер
         polling_supervisor (PollingSupervisor): диспетчер поллинга ссылок
         notify_runner (NotifyRunner): диспетчер отправки уведомлений
+        tracked_links_metrics_runner (TrackedLinksMetricsRunner): собирает метрики с бд
+        pushgateway_metrics_runner (PushgatewayMetricsRunner): отправляет метрики
+            в pushgateway
         app_config (AppConfig): класс с конфигурацией приложения
 
     Returns:
@@ -63,10 +72,15 @@ def create_lifespan(
     """
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:  # noqa: ARG001
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:  # noqa: ARG001, C901, PLR0912
         grpc_server = None
 
         try:
+            tracked_links_metrics_runner.start(container=container)
+
+            if app_config.monitoring_model == "PUSH":
+                pushgateway_metrics_runner.start()
+
             if not app_config.test_mode:
                 polling_supervisor.start()
                 notify_runner.start(container=container)
@@ -84,6 +98,17 @@ def create_lifespan(
 
             yield
         finally:
+            if app_config.monitoring_model == "PUSH":
+                try:
+                    await pushgateway_metrics_runner.stop()
+                except Exception:
+                    logger.exception("Ошибка при остановке pushgateway_metrics_runner")
+
+            try:
+                await pushgateway_metrics_runner.stop()
+            except Exception:
+                logger.exception("Ошибка при остановке pushgateway_metrics_runner")
+
             if not app_config.test_mode:
                 try:
                     await notify_runner.stop()
@@ -113,6 +138,8 @@ def create_lifespan(
 def create_app(
     polling_supervisor: PollingSupervisor,
     notify_runner: NotifyRunner,
+    tracked_links_metrics_runner: TrackedLinksMetricsRunner,
+    pushgateway_metrics_runner: PushgatewayMetricsRunner,
     container: AsyncContainer,
     app_config: AppConfig,
     rest_server_config: RestServerConfig,
@@ -123,6 +150,9 @@ def create_app(
         container (AsyncContainer): IoC контейнер
         polling_supervisor (PollingSupervisor): диспетчер поллинга ссылок
         notify_runner (NotifyRunner): диспетчер отправки уведомлений
+        tracked_links_metrics_runner (TrackedLinksMetricsRunner): собирает метрики с бд
+        pushgateway_metrics_runner (PushgatewayMetricsRunner): отправляет метрики
+            в pushgateway
         app_config (AppConfig): класс с конфигурацией приложения
         rest_server_config (RestServerConfig): класс с конфигурацией веб сервера
 
@@ -135,6 +165,8 @@ def create_app(
             container=container,
             polling_supervisor=polling_supervisor,
             notify_runner=notify_runner,
+            tracked_links_metrics_runner=tracked_links_metrics_runner,
+            pushgateway_metrics_runner=pushgateway_metrics_runner,
             app_config=app_config,
         ),
         docs_url="/docs",
@@ -144,9 +176,15 @@ def create_app(
     setup_dishka(container=container, app=app)
 
     app.middleware("http")(log_middleware)
+    app.add_middleware(
+        PrometheusMiddleware,
+        app_name="scrapper-service",
+        remove_labels=["headers"],
+    )
 
     app.include_router(chat_router)
     app.include_router(link_router)
+    app.include_router(metrics_router)
 
     app.exception_handler(RequestValidationError)(validation_exception_handler)
     app.exception_handler(ChatIsAlreadyRegisterError)(
