@@ -182,9 +182,13 @@ def client(
     )
     polling_supervisor = mocker.AsyncMock()
     notify_runner = mocker.AsyncMock()
+    tracked_links_metrics_runner_mock = mocker.Mock()
+    pushgateway_metrics_runner_mock = mocker.Mock()
     app = create_app(
         polling_supervisor=polling_supervisor,
         notify_runner=notify_runner,
+        tracked_links_metrics_runner=tracked_links_metrics_runner_mock,
+        pushgateway_metrics_runner=pushgateway_metrics_runner_mock,
         container=container,
         app_config=app_config,
         rest_server_config=rest_server_config,
