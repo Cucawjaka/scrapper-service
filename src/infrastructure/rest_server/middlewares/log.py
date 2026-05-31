@@ -6,7 +6,8 @@ import structlog
 from fastapi import Request, Response
 from structlog.contextvars import bind_contextvars, clear_contextvars
 
-from logger_config import TRACE_HEADER_NAME
+from infrastructure.metrics.metrics import API_REQUESTS_COUNT
+from logger_config import SOURCE_SERVICE_HEADER_NAME, TRACE_HEADER_NAME
 
 logger = structlog.getLogger(__name__)
 
@@ -38,6 +39,10 @@ async def log_middleware(
     start_time = monotonic()
 
     result = await call_next(request)
+
+    source = request.headers.get(SOURCE_SERVICE_HEADER_NAME, "unknown")
+    API_REQUESTS_COUNT.labels(source=source).inc()
+
     result.headers[TRACE_HEADER_NAME] = trace_id
 
     duration_ms = int((monotonic() - start_time) * 1000)
