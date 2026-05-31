@@ -1,7 +1,12 @@
 from datetime import datetime
 from typing import ClassVar
 
-from application.dto.link import LinkDTO, LinkPollStateDTO, LinkToDeleteDTO
+from application.dto.link import (
+    LinkDTO,
+    LinkPollStateDTO,
+    LinkToDeleteDTO,
+    TrackedLinksCountDTO,
+)
 from domain.links.abstract import AbstractLink
 from errors.application import LinkDoesNotExistError, LinkIsAlreadyTrackedError
 from infrastructure.repositories.in_memory_storage import (
@@ -171,3 +176,28 @@ class LinkInMemoryRepository:
         links_to_poll.sort(key=lambda item: (item[1].next_poll_at, item[0].id))
 
         return dict(links_to_poll[:batch_size])
+
+    async def get_tracked_links_count(self) -> TrackedLinksCountDTO:
+        """Получает количество отслеживаемых ссылок по доменам.
+
+        Метод асинхронный для соответствия интерфейсу ILinkRepository
+
+        Returns
+            TrackedLinksCountDTO: DTO для представления информации о количестве ссылок
+
+        Raises
+            IntegrationError: при ошибках интеграции с внешними сервисами
+
+        """
+        github_count = 0
+        stackoverflow_count = 0
+
+        for url in self._links:
+            if "github" in url:
+                github_count += 1
+            elif "stackoverflow" in url:
+                stackoverflow_count += 1
+
+        return TrackedLinksCountDTO(
+            github=github_count, stackoverflow=stackoverflow_count
+        )

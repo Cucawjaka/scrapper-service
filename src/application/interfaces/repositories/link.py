@@ -1,7 +1,12 @@
 from datetime import datetime
 from typing import Protocol
 
-from application.dto.link import LinkDTO, LinkPollStateDTO, LinkToDeleteDTO
+from application.dto.link import (
+    LinkDTO,
+    LinkPollStateDTO,
+    LinkToDeleteDTO,
+    TrackedLinksCountDTO,
+)
 from domain.links.abstract import AbstractLink
 
 
@@ -86,6 +91,18 @@ class ILinkRepository(Protocol):
             list[LinkPollStateDTO]: список ссылок, которые необходимо опросить
 
         Raises:
+            IntegrationError: при ошибках интеграции с внешними сервисами
+
+        """
+        ...
+
+    async def get_tracked_links_count(self) -> TrackedLinksCountDTO:
+        """Получает количество отслеживаемых ссылок по доменам.
+
+        Returns
+            TrackedLinksCountDTO: DTO для представления информации о количестве ссылок
+
+        Raises
             IntegrationError: при ошибках интеграции с внешними сервисами
 
         """

@@ -43,3 +43,11 @@ class LinkToDeleteDTO:
 
     url: str
     chat_id: int
+
+
+@dataclass(frozen=True, slots=True)
+class TrackedLinksCountDTO:
+    """DTO для хранения информации о количестве отслеживаемых ссылок."""
+
+    github: int
+    stackoverflow: int
