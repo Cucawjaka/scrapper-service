@@ -251,7 +251,8 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - 127.0.0.2:8001:8001 # для локального доступа к сервису
+      - 127.0.0.2:8001:8001
+      - 127.0.0.2:8011:${METRICS_PORT}
     depends_on:
       migrations:
         condition: service_completed_successfully

@@ -2,6 +2,7 @@ import asyncio
 import contextlib
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
+from typing import TYPE_CHECKING
 
 import structlog
 from dishka import AsyncContainer
@@ -23,10 +24,10 @@ from errors.application import (
 )
 from errors.infrastructure import ChatIdMissingError
 from infrastructure.grpc_server.bootstrap import create_server
+from infrastructure.metrics.http_server import start_metrics_server
 from infrastructure.polling_supervisor import PollingSupervisor
 from infrastructure.rest_server.api.chat_router import router as chat_router
 from infrastructure.rest_server.api.link_router import router as link_router
-from infrastructure.rest_server.api.metrics_router import router as metrics_router
 from infrastructure.rest_server.exception_handlers import (
     chat_does_not_exist_exception_handler,
     chat_is_already_register_exception_handler,
@@ -43,16 +44,23 @@ from infrastructure.runners.notify import NotifyRunner
 from infrastructure.runners.pushgateway_metrics import PushgatewayMetricsRunner
 from infrastructure.runners.tracked_links_metrics import TrackedLinksMetricsRunner
 
+if TYPE_CHECKING:
+    from threading import Thread
+    from wsgiref.simple_server import WSGIServer
+
+    from grpc.aio import Server
+
 logger = structlog.get_logger(__name__)
 
 
-def create_lifespan(  # noqa: C901
+def create_lifespan(  # noqa: C901, PLR0915
     container: AsyncContainer,
     polling_supervisor: PollingSupervisor,
     notify_runner: NotifyRunner,
     tracked_links_metrics_runner: TrackedLinksMetricsRunner,
     pushgateway_metrics_runner: PushgatewayMetricsRunner,
     app_config: AppConfig,
+    rest_server_config: RestServerConfig,
 ) -> Callable[[FastAPI], contextlib.AbstractAsyncContextManager[None]]:
     """Создает lifespan для FastAPI приложения.
 
@@ -64,6 +72,7 @@ def create_lifespan(  # noqa: C901
         pushgateway_metrics_runner (PushgatewayMetricsRunner): отправляет метрики
             в pushgateway
         app_config (AppConfig): класс с конфигурацией приложения
+        rest_server_config (RestServerConfig): конфигурация веб сервера
 
     Returns:
         Callable[[FastAPI], contextlib.AbstractAsyncContextManager[None]]:
@@ -72,16 +81,24 @@ def create_lifespan(  # noqa: C901
     """
 
     @asynccontextmanager
-    async def lifespan(  # noqa: C901, PLR0912
+    async def lifespan(  # noqa: C901, PLR0912, PLR0915
         app: FastAPI,  # noqa: ARG001
     ) -> AsyncGenerator[None, None]:
-        grpc_server = None
+        grpc_server: Server | None = None
+
+        metrics_server: WSGIServer | None = None
+        metrics_thread: Thread | None = None
 
         try:
             tracked_links_metrics_runner.start(container=container)
 
             if app_config.monitoring_model == "PUSH":
                 pushgateway_metrics_runner.start()
+            elif app_config.monitoring_model == "PULL":
+                metrics_server, metrics_thread = start_metrics_server(
+                    port=rest_server_config.metrics_port,
+                    host=rest_server_config.rest_server_host,
+                )
 
             if not app_config.test_mode:
                 polling_supervisor.start()
@@ -100,6 +117,16 @@ def create_lifespan(  # noqa: C901
 
             yield
         finally:
+            if metrics_server is not None:
+                try:
+                    await asyncio.to_thread(metrics_server.shutdown)
+                    metrics_server.server_close()
+
+                    if metrics_thread is not None:
+                        metrics_thread.join(timeout=5)
+                except Exception:
+                    logger.exception("Ошибка при остановки metrics server")
+
             if app_config.monitoring_model == "PUSH":
                 try:
                     await pushgateway_metrics_runner.stop()
@@ -170,6 +197,7 @@ def create_app(
             tracked_links_metrics_runner=tracked_links_metrics_runner,
             pushgateway_metrics_runner=pushgateway_metrics_runner,
             app_config=app_config,
+            rest_server_config=rest_server_config,
         ),
         docs_url="/docs",
         title="Scrapper Service",
@@ -186,7 +214,6 @@ def create_app(
 
     app.include_router(chat_router)
     app.include_router(link_router)
-    app.include_router(metrics_router)
 
     app.exception_handler(RequestValidationError)(validation_exception_handler)
     app.exception_handler(ChatIsAlreadyRegisterError)(

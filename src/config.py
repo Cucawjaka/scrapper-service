@@ -42,6 +42,8 @@ class RestServerConfig(BaseConfig):
     link_router_rate_limit: str = Field(default="60/minute")
     global_service_limit: str = Field(default="500/second")
 
+    metrics_port: int = Field(default=8011)
+
 
 class GRPCServerConfig(BaseConfig):
     """Класс с конфигурацией для gRPC сервера."""

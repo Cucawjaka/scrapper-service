@@ -26,6 +26,10 @@ async def test_create_lifespan_in_test_mode(mocker: MockerFixture) -> None:
     app_config.grpc_server_mode = False
     app_config.limiter_mode = False
 
+    rest_server_config = mocker.Mock()
+    rest_server_config.rest_server_host = "0.0.0.0"  # noqa: S104
+    rest_server_config.metrics_port = 8011
+
     lifespan = create_lifespan(
         container=container,
         polling_supervisor=polling_supervisor,
@@ -33,6 +37,7 @@ async def test_create_lifespan_in_test_mode(mocker: MockerFixture) -> None:
         pushgateway_metrics_runner=mocker.Mock(),
         notify_runner=notify_runner,
         app_config=app_config,
+        rest_server_config=rest_server_config,
     )
 
     @asynccontextmanager
@@ -167,6 +172,8 @@ def test_create_app(mocker: MockerFixture) -> None:
     app_config.limiter_mode = False
 
     rest_server_config = mocker.Mock()
+    rest_server_config.rest_server_host = "0.0.0.0"  # noqa: S104
+    rest_server_config.metrics_port = 8011
 
     tracked_links_metrics_runner_mock = mocker.Mock()
     pushgateway_metrics_runner_mock = mocker.Mock()
@@ -187,9 +194,10 @@ def test_create_app(mocker: MockerFixture) -> None:
         pushgateway_metrics_runner=pushgateway_metrics_runner_mock,
         notify_runner=notify_runner,
         app_config=app_config,
+        rest_server_config=rest_server_config,
     )
     setup_dishka_mock.assert_called_once_with(container=container, app=app_mock)
 
     app_mock.middleware.assert_called_once_with("http")
-    assert app_mock.include_router.call_count == 3  # noqa: PLR2004
+    assert app_mock.include_router.call_count == 2  # noqa: PLR2004
     assert app_mock.exception_handler.call_count == 9  # noqa: PLR2004
