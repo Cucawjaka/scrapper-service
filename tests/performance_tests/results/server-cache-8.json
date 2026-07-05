@@ -1,0 +1,29 @@
+{
+  "test_config": {
+    "vus": 8,
+    "chats_count": 1000,
+    "stage_duration_seconds": 300
+  },
+  "get_links": {
+    "request": "GET /links",
+    "rps": 484.25,
+    "avg_ms": 15.548789681184003,
+    "p50_ms": 12.68391,
+    "p99_ms": 68.17031472000002,
+    "status_200": 145275,
+    "status_500": 0,
+    "status_502_504": 0,
+    "other_errors": 0
+  },
+  "post_links": {
+    "request": "POST /links",
+    "rps": 4.916666666666667,
+    "avg_ms": 46.975159008135584,
+    "p50_ms": 40.308098,
+    "p99_ms": 106.25238751999998,
+    "status_200": 1475,
+    "status_500": 0,
+    "status_502_504": 0,
+    "other_errors": 0
+  }
+}

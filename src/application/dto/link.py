@@ -1,59 +1,30 @@
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
+from typing import Any
 
 from domain.links.abstract import AbstractLink
-
-BASE_POLL_INTERVAL = timedelta(seconds=600)
-MAX_POLL_INTERVAL = timedelta(seconds=3600)
 
 
 @dataclass(frozen=True, slots=True)
 class LinkPollStateDTO:
     """DTO для состояния опроса ссылки."""
 
+    link: AbstractLink
     last_updated_at: datetime
     last_polled_at: datetime
     next_poll_at: datetime
     polls_without_update: int = 0
 
-    @classmethod
-    def default_poll_state(
-        cls, current_time: datetime | None = None
-    ) -> "LinkPollStateDTO":
-        """Фабрика для создания значений по умолчанию."""
-        current_time = current_time or datetime.now(tz=UTC)
-        return LinkPollStateDTO(
-            last_updated_at=current_time,
-            last_polled_at=current_time,
-            next_poll_at=current_time + BASE_POLL_INTERVAL,
-            polls_without_update=0,
-        )
-
-    @classmethod
-    def next_state(
-        cls,
-        current_time: datetime,
-        previous_state: "LinkPollStateDTO",
-        last_updated_at: datetime,
-    ) -> "LinkPollStateDTO":
-        """Рассчитывает новые параметры опроса, на основе предыдущих."""
-        if last_updated_at > previous_state.last_updated_at:
-            return cls(
-                last_updated_at=last_updated_at,
-                last_polled_at=current_time,
-                next_poll_at=current_time + BASE_POLL_INTERVAL,
-                polls_without_update=0,
-            )
-        return cls(
-            last_updated_at=previous_state.last_updated_at,
-            last_polled_at=current_time,
-            next_poll_at=current_time
-            + min(
-                previous_state.polls_without_update * BASE_POLL_INTERVAL,
-                MAX_POLL_INTERVAL,
-            ),
-            polls_without_update=previous_state.polls_without_update + 1,
-        )
+    def to_dict(self) -> dict[str, Any]:
+        """Представляет DTO в виде словаря."""
+        return {
+            "id": self.link.id,
+            "last_updated_at": self.last_updated_at,
+            "last_polled_at": self.last_polled_at,
+            "next_poll_at": self.next_poll_at,
+            "polls_without_update": self.polls_without_update,
+            "processing_lease_until": None,
+        }
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,3 +43,11 @@ class LinkToDeleteDTO:
 
     url: str
     chat_id: int
+
+
+@dataclass(frozen=True, slots=True)
+class TrackedLinksCountDTO:
+    """DTO для хранения информации о количестве отслеживаемых ссылок."""
+
+    github: int
+    stackoverflow: int

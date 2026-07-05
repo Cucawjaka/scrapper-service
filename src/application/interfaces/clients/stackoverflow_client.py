@@ -1,22 +1,21 @@
+from datetime import datetime
 from typing import Protocol
 
-from application.dto.notification import LinkPollResultDTO
+from application.dto.poll import StackoverflowAPIContentDTO, StackoverflowCheckUpdateDTO
 from domain.links.stackoverflow import StackoverflowLink
 
 
 class IStackoverflowClient(Protocol):
     """Клиент для работы с сайтом stackoverflow.com."""
 
-    async def get(self, link: StackoverflowLink) -> LinkPollResultDTO:
-        """Возвращает все уведомления, связанные с ссылкой.
+    async def get(self, link: StackoverflowLink) -> StackoverflowCheckUpdateDTO:
+        """Возвращает время уведомления, связанное с ссылкой..
 
         Args:
             link (StackoverflowLink): класс представляющий ссылку
-            semaphore (asyncio.Semaphore): семафор для ограничения количества
-                параллельных запросов
 
         Returns:
-            LinkPollResultDTO: DTO ответа апи
+            StackoverflowCheckUpdateDTO: DTO с информацией о последнем обновлении ссылки
 
         Raises:
             LinkIsIncorrectError: при некорректной ссылке
@@ -26,17 +25,54 @@ class IStackoverflowClient(Protocol):
         """
         ...
 
-    async def get_many(
-        self, links: list[StackoverflowLink]
-    ) -> tuple[list[LinkPollResultDTO], dict[str, BaseException]]:
-        """Возвращает уведомления, связанные с несколькими ссылками.
+    async def get_comments(
+        self,
+        link: StackoverflowLink,
+        fromdate: datetime,
+        todate: datetime,
+        filter_: str = "!SyjNqbwGU2NWZ260WW",
+    ) -> tuple[StackoverflowAPIContentDTO, ...]:
+        """Возвращает все комментарии, связанные с ссылкой.
 
         Args:
-            links (list[StackoverflowLink]): список ссылок
+            link (StackoverflowLink): класс представляющий ссылку
+            fromdate (datetime): дата начала периода
+            todate (datetime): дата окончания периода
+            filter_ (str): фильтр для запроса
 
         Returns:
-            tuple[list[LinkPollResultDTO], dict[str, BaseException]]: кортеж из списка
-                уведомлений и словаря ошибок
+            tuple[GithubAPIContentDTO, ...]: кортеж с событиями
+
+        Raises:
+            LinkIsIncorrectError: при некорректной ссылке
+            LinkIsNotSupportedError: при неподдерживаемой ссылке
+            IntegrationError: при ошибках интеграции
+
+        """
+        ...
+
+    async def get_answers(
+        self,
+        link: StackoverflowLink,
+        fromdate: datetime,
+        todate: datetime,
+        filter_: str = "!SyjNqbwGU2NWZ2A*pD",
+    ) -> tuple[StackoverflowAPIContentDTO, ...]:
+        """Возвращает все ответы, связанные с ссылкой.
+
+        Args:
+            link (StackoverflowLink): класс представляющий ссылку
+            fromdate (datetime): дата начала периода
+            todate (datetime): дата окончания периода
+            filter_ (str): фильтр для запроса
+
+        Raises:
+            LinkIsIncorrectError: при некорректной ссылке
+            LinkIsNotSupportedError: при неподдерживаемой ссылке
+            IntegrationError: при ошибках интеграции
+
+        Returns:
+            tuple[StackoverflowAPIContentDTO, ...]: кортеж с событиями
 
         """
         ...

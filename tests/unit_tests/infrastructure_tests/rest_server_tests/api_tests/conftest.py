@@ -1,7 +1,13 @@
 import pytest
 from pytest_mock import MockerFixture, MockType
 
-from application.factories.link import LinkFactory
+
+@pytest.fixture
+def mock_handler(mocker: MockerFixture) -> MockType:
+    """Создает мок handler с методом handle()."""
+    handler = mocker.Mock()
+    handler.handle = mocker.AsyncMock()
+    return handler
 
 
 @pytest.fixture
@@ -10,11 +16,3 @@ def mock_use_case(mocker: MockerFixture) -> MockType:
     use_case = mocker.Mock()
     use_case.execute = mocker.AsyncMock()
     return use_case
-
-
-@pytest.fixture
-def mock_link_factory(mocker: MockerFixture) -> MockType:
-    """Создает мок LinkFactory."""
-    factory = mocker.Mock(spec=LinkFactory)
-    factory.create = mocker.Mock()
-    return factory

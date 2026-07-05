@@ -1,12 +1,9 @@
 import uuid
+from collections.abc import Iterable
 from typing import ClassVar
 
 from application.dto.chat import ChatDTO
-from errors.application import (
-    ChatDoesNotExistError,
-    ChatIsAlreadyRegisterError,
-    LinkDoesNotExistError,
-)
+from errors.application import ChatDoesNotExistError, ChatIsAlreadyRegisterError
 from infrastructure.repositories.in_memory_storage import (
     chat_and_link_to_tags,
     chat_to_links,
@@ -63,12 +60,19 @@ class ChatInMemoryRepository:
         except KeyError:
             msg = f"Чат с id {chat_id} не существует"
             raise ChatDoesNotExistError(msg=msg) from None
-        self._chat_to_links.pop(chat_id, None)
-        for link_url in self._link_to_chats:
-            self._chat_and_link_to_tags.pop((chat_id, link_url), None)
-            self._link_to_chats[link_url].discard(chat_id)
 
-    async def is_exists(self, chat_id: int) -> bool:
+        link_urls = list(self._chat_to_links.pop(chat_id, set()))
+        for link_url in link_urls:
+            self._link_to_chats.get(link_url, set()).discard(chat_id)
+
+        keys_with_tags = [
+            key for key in list(self._chat_and_link_to_tags) if key[0] == chat_id
+        ]
+        for key in keys_with_tags:
+            self._chat_and_link_to_tags.pop(key, None)
+            self._link_to_chats.get(key[1], set()).discard(chat_id)
+
+    async def ensure_exists(self, chat_id: int) -> bool:
         """Проверяет, существует ли чат.
 
         Метод асинхронный для соответствия интерфейсу IChatRepository
@@ -79,24 +83,22 @@ class ChatInMemoryRepository:
         """
         return chat_id in self._chats
 
-    async def get_all_by_link(self, link_url: str) -> list[int]:
-        """Получает все чаты, связанные с указанной ссылкой.
-
-        Метод асинхронный для соответствия интерфейсу IChatRepository
+    async def get_all_by_links(self, link_urls: Iterable[str]) -> dict[str, list[int]]:
+        """Получает все чаты, связанные с указанными ссылками.
 
         Args:
-            link_url (str): URL ссылки
+            link_urls (list[str]): список URL ссылкок
 
         Returns:
-            list[ChatDTO]: список чатов, связанных с ссылкой
+            dict[str, list[int]]: словарь из списка чатов, связанных с ссылками
 
         Raises:
-            LinkDoesNotExistError: при попытке получения чатов по несуществующей ссылке
+            IntegrationError: при ошибках интеграции с внешними сервисами
 
         """
-        if not self._link_to_chats.get(link_url):
-            msg = f"Ссылка {link_url} не существует"
-            raise LinkDoesNotExistError(msg=msg)
+        link_to_chat_ids: dict[str, list[int]] = {}
 
-        chat_ids = self._link_to_chats.get(link_url, set())
-        return [self._chats[chat_id].chat_id for chat_id in chat_ids]
+        for link_url in link_urls:
+            link_to_chat_ids[link_url] = list(self._link_to_chats.get(link_url, []))
+
+        return link_to_chat_ids

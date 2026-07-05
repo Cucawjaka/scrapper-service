@@ -20,10 +20,10 @@ async def test_execute(
     """Проверяет успешное удаление ссылки из отслеживания."""
     logger_info_mock = mocker.patch("application.use_cases.untrack_link.logger.info")
 
-    mock_chat_repository.is_exists.return_value = True
+    mock_chat_repository.ensure_exists.return_value = True
     await untrack_link_use_case.execute(link_delete_dto=link_to_delete)
 
-    mock_chat_repository.is_exists.assert_awaited_once_with(chat_id=1)
+    mock_chat_repository.ensure_exists.assert_awaited_once_with(chat_id=1)
     mock_link_repository.untrack.assert_awaited_once_with(link_to_delete)
     logger_info_mock.assert_called_once_with(
         "Ссылка успешно удалена из отслеживания",
@@ -38,7 +38,7 @@ async def test_execute_with_chat_does_not_exist_error(
     mock_link_repository: AsyncMockType,
 ) -> None:
     """Проверяет NotFoundError для несуществующего чата."""
-    mock_chat_repository.is_exists.return_value = False
+    mock_chat_repository.ensure_exists.return_value = False
 
     with pytest.raises(NotFoundError) as exc_info:
         await untrack_link_use_case.execute(link_delete_dto=link_to_delete)
@@ -54,7 +54,7 @@ async def test_execute_with_link_does_not_exist_error(
     mock_link_repository: AsyncMockType,
 ) -> None:
     """Проверяет преобразование LinkDoesNotExistError в NotFoundError."""
-    mock_chat_repository.is_exists.return_value = True
+    mock_chat_repository.ensure_exists.return_value = True
     mock_link_repository.untrack.side_effect = LinkDoesNotExistError("error")
 
     with pytest.raises(NotFoundError) as exc_info:
@@ -73,7 +73,7 @@ async def test_execute_with_integration_error(
     mock_link_repository: AsyncMockType,
 ) -> None:
     """Проверяет проброс IntegrationError из link_repository."""
-    mock_chat_repository.is_exists.return_value = True
+    mock_chat_repository.ensure_exists.return_value = True
     mock_link_repository.untrack.side_effect = IntegrationError("error")
 
     with pytest.raises(IntegrationError) as exc_info:

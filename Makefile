@@ -4,12 +4,12 @@ help: ## Show this help
 
 .PHONY: lint
 lint: ## Run linters in format mode
-	black ./src ./tests
-	mypy ./src
-	ruff check ./src ./tests
-	pytest ./tests --dead-fixtures --dup-fixtures 
+	poetry run black ./src ./tests
+	poetry run mypy ./src --strict
+	poetry run ruff check ./src ./tests
+	poetry run pytest ./tests --dead-fixtures --dup-fixtures 
 
 .PHONY: test
 test: ## Runs pytest with coverage
-	pytest ./tests 
+	poetry run pytest ./tests 
 

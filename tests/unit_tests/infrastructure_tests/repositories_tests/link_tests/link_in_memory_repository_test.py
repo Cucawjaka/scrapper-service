@@ -2,10 +2,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from application.dto.link import LinkDTO, LinkToDeleteDTO
-from application.dto.notification import LinkPollResultDTO
+from application.dto.link import LinkDTO, LinkPollStateDTO, LinkToDeleteDTO
 from domain.links.github import GitHubLink
-from errors.application import LinkDoesNotExistError, LinkIsAlreadyTrackedError
+from errors.application import LinkIsAlreadyTrackedError
 from infrastructure.repositories.in_memory_storage import (
     chat_to_links,
     link_to_chats,
@@ -17,10 +16,12 @@ from infrastructure.repositories.link.in_memory import LinkInMemoryRepository
 
 @pytest.mark.asyncio
 async def test_add(
-    link_repository: LinkInMemoryRepository, link_to_save: LinkDTO
+    link_repository: LinkInMemoryRepository,
+    link_to_save: LinkDTO,
+    link_poll_state_dto: LinkPollStateDTO,
 ) -> None:
     """Проверяет успешное сохранение ссылки."""
-    await link_repository.add(link_to_save)
+    await link_repository.add(link_to_save, link_poll_state_dto)
 
     assert links[link_to_save.link.url] is link_to_save.link
     assert chat_to_links[1] == {link_to_save.link.url}
@@ -32,12 +33,13 @@ async def test_add(
 async def test_add_with_link_is_already_tracked_error(
     link_repository: LinkInMemoryRepository,
     link_to_save: LinkDTO,
+    link_poll_state_dto: LinkPollStateDTO,
 ) -> None:
     """Проверяет ошибку при повторном отслеживании ссылки для чата."""
-    await link_repository.add(link_to_save)
+    await link_repository.add(link_to_save, link_poll_state_dto)
 
     with pytest.raises(LinkIsAlreadyTrackedError) as exc_info:
-        await link_repository.add(link_to_save)
+        await link_repository.add(link_to_save, link_poll_state_dto)
 
     assert (
         exc_info.value.msg
@@ -49,9 +51,10 @@ async def test_add_with_link_is_already_tracked_error(
 async def test_get_all_by_chat_id(
     link_repository: LinkInMemoryRepository,
     link_to_save: LinkDTO,
+    link_poll_state_dto: LinkPollStateDTO,
 ) -> None:
     """Проверяет получение всех ссылок чата."""
-    await link_repository.add(link_to_save)
+    await link_repository.add(link_to_save, link_poll_state_dto)
 
     result = await link_repository.get_all_by_chat_id(chat_id=1)
 
@@ -59,92 +62,24 @@ async def test_get_all_by_chat_id(
 
 
 @pytest.mark.asyncio
-async def test_untrack_with_not_last_chat(
+async def test_untrack(
     link_repository: LinkInMemoryRepository,
     github_link: GitHubLink,
+    link_poll_state_dto: LinkPollStateDTO,
 ) -> None:
     """Проверяет удаление связи ссылки с одним чатом."""
-    await link_repository.add(LinkDTO(link=github_link, chat_id=1, tags=[]))
-    await link_repository.add(LinkDTO(link=github_link, chat_id=2, tags=[]))
+    await link_repository.add(
+        LinkDTO(link=github_link, chat_id=1, tags=[]), link_poll_state_dto
+    )
+    await link_repository.add(
+        LinkDTO(link=github_link, chat_id=2, tags=[]), link_poll_state_dto
+    )
 
     await link_repository.untrack(LinkToDeleteDTO(url=github_link.url, chat_id=1))
 
     assert chat_to_links[1] == set()
     assert link_to_chats[github_link.url] == {2}
     assert github_link.url in poll_state
-
-
-@pytest.mark.asyncio
-async def test_untrack_with_last_chat(
-    link_repository: LinkInMemoryRepository,
-    link_to_save: LinkDTO,
-) -> None:
-    """Проверяет удаление ссылки из всех хранилищ при последнем чате."""
-    await link_repository.add(link_to_save)
-
-    result = await link_repository.untrack(
-        LinkToDeleteDTO(url=link_to_save.link.url, chat_id=1)
-    )
-
-    assert result == link_to_save
-    assert link_to_save.link.url not in links
-    assert link_to_save.link.url not in link_to_chats
-    assert link_to_save.link.url not in poll_state
-
-
-@pytest.mark.asyncio
-async def test_untrack_with_link_does_not_exist_error(
-    link_repository: LinkInMemoryRepository,
-) -> None:
-    """Проверяет ошибку при удалении неотслеживаемой ссылки."""
-    with pytest.raises(LinkDoesNotExistError) as exc_info:
-        await link_repository.untrack(
-            LinkToDeleteDTO(url="https://github.com/octocat/Hello-World", chat_id=1)
-        )
-
-    assert (
-        exc_info.value.msg
-        == "Ссылка https://github.com/octocat/Hello-World не отслеживается для чата 1"
-    )
-
-
-@pytest.mark.asyncio
-async def test_delete(
-    link_repository: LinkInMemoryRepository,
-    github_link: GitHubLink,
-) -> None:
-    """Проверяет удаление ссылки для всех чатов."""
-    await link_repository.add(LinkDTO(link=github_link, chat_id=1, tags=[]))
-    await link_repository.add(
-        LinkDTO(
-            link=github_link,
-            chat_id=2,
-            tags=[],
-        )
-    )
-
-    await link_repository.delete(github_link)
-
-    assert github_link.url not in links
-    assert github_link.url not in link_to_chats
-    assert github_link.url not in poll_state
-    assert github_link.url not in chat_to_links[1]
-    assert github_link.url not in chat_to_links[2]
-
-
-@pytest.mark.asyncio
-async def test_delete_with_link_does_not_exist_error(
-    link_repository: LinkInMemoryRepository,
-    github_link: GitHubLink,
-) -> None:
-    """Проверяет ошибку при удалении несуществующей ссылки."""
-    with pytest.raises(LinkDoesNotExistError) as exc_info:
-        await link_repository.delete(github_link)
-
-    assert (
-        exc_info.value.msg
-        == "Ссылка https://github.com/octocat/Hello-World не отслеживается"
-    )
 
 
 @pytest.mark.asyncio
@@ -157,9 +92,24 @@ async def test_get_links_to_poll(
     link1 = GitHubLink(url="https://github.com/octocat/Hello-World")
     link2 = GitHubLink(url="https://github.com/octocat/Spoon-Knife")
 
+    link1_poll_state = LinkPollStateDTO(
+        link=link1,
+        last_updated_at=current_time - timedelta(hours=1),
+        last_polled_at=current_time - timedelta(hours=1),
+        next_poll_at=current_time - timedelta(minutes=1),
+        polls_without_update=0,
+    )
+    link2_poll_state = LinkPollStateDTO(
+        link=link2,
+        last_updated_at=current_time - timedelta(hours=1),
+        last_polled_at=current_time - timedelta(hours=1),
+        next_poll_at=current_time + timedelta(hours=1),
+        polls_without_update=0,
+    )
+
     await link_repository.add(
         LinkDTO(link=link1, chat_id=1, tags=[]),
-        current_time=current_time,
+        poll_state=link1_poll_state,
     )
     await link_repository.add(
         LinkDTO(
@@ -167,53 +117,58 @@ async def test_get_links_to_poll(
             chat_id=1,
             tags=[],
         ),
-        current_time=current_time,
+        poll_state=link2_poll_state,
     )
 
     result = await link_repository.get_links_to_poll(
-        current_time=current_time + timedelta(minutes=10), batch_size=1
+        current_time=current_time, batch_size=1
     )
 
-    assert result == [link1]
+    assert list(result.keys()) == [link1]
+    assert result[link1] == link1_poll_state
 
 
 @pytest.mark.asyncio
 async def test_update_poll_states(
     link_repository: LinkInMemoryRepository,
     link_to_save: LinkDTO,
+    link_poll_state_dto: LinkPollStateDTO,
 ) -> None:
     """Проверяет обновление состояния опроса ссылок."""
     current_time = datetime(2026, 1, 2, tzinfo=UTC)
     new_updated_at = datetime(2026, 1, 3, tzinfo=UTC)
+    new_next_poll_at = current_time + timedelta(minutes=30)
 
-    await link_repository.add(link_to_save, current_time=current_time)
+    await link_repository.add(link_to_save, link_poll_state_dto)
 
+    new_state = LinkPollStateDTO(
+        link=link_to_save.link,
+        last_updated_at=new_updated_at,
+        last_polled_at=current_time,
+        next_poll_at=new_next_poll_at,
+        polls_without_update=1,
+    )
     await link_repository.update_poll_states(
-        links=[
-            LinkPollResultDTO(link=link_to_save.link, last_updated_at=new_updated_at)
-        ],
-        current_time=current_time,
+        links=[new_state],
     )
 
-    assert poll_state[link_to_save.link.url].last_polled_at == current_time
+    assert poll_state[link_to_save.link.url] == new_state
     assert poll_state[link_to_save.link.url].last_updated_at == new_updated_at
 
 
 @pytest.mark.asyncio
-async def test_update_faiiled_poll_states(
+async def test_untrack_last_subscription_keeps_link_and_poll_state(
     link_repository: LinkInMemoryRepository,
     link_to_save: LinkDTO,
+    link_poll_state_dto: LinkPollStateDTO,
 ) -> None:
-    """Проверяет обновление состояния опроса для ссылок с ошибками."""
-    current_time = datetime(2026, 1, 2, tzinfo=UTC)
+    """Проверяет, что при последней отписке ссылка и poll_state сохраняются."""
+    await link_repository.add(link_to_save, link_poll_state_dto)
 
-    await link_repository.add(link_to_save)
-    previous_last_updated = poll_state[link_to_save.link.url].last_updated_at
-
-    await link_repository.update_faiiled_poll_states(
-        errors={link_to_save.link.url: RuntimeError("error")},
-        current_time=current_time,
+    result = await link_repository.untrack(
+        LinkToDeleteDTO(url=link_to_save.link.url, chat_id=link_to_save.chat_id)
     )
 
-    assert poll_state[link_to_save.link.url].last_polled_at == current_time
-    assert poll_state[link_to_save.link.url].last_updated_at == previous_last_updated
+    assert result == link_to_save
+    assert link_to_save.link.url in links
+    assert link_to_save.link.url in poll_state

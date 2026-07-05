@@ -7,7 +7,6 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
 
-from infrastructure.poller_runner import PollerRunner
 from infrastructure.rest_server.bootstrap import create_app, create_lifespan
 
 
@@ -17,15 +16,28 @@ async def test_create_lifespan_in_test_mode(mocker: MockerFixture) -> None:
     container = mocker.Mock()
     container.close = mocker.AsyncMock()
 
-    polling_runner = mocker.Mock()
-    polling_runner.start = mocker.Mock()
-    polling_runner.stop = mocker.AsyncMock()
+    polling_supervisor = mocker.Mock()
+    notify_runner = mocker.Mock()
+    polling_supervisor.start = mocker.Mock()
+    polling_supervisor.stop = mocker.AsyncMock()
+
+    app_config = mocker.Mock()
+    app_config.test_mode = True
+    app_config.grpc_server_mode = False
+    app_config.limiter_mode = False
+
+    rest_server_config = mocker.Mock()
+    rest_server_config.rest_server_host = "0.0.0.0"  # noqa: S104
+    rest_server_config.metrics_port = 8011
 
     lifespan = create_lifespan(
         container=container,
-        polling_runner=polling_runner,
-        test_mode=True,
-        grpc_mode=False,
+        polling_supervisor=polling_supervisor,
+        tracked_links_metrics_runner=mocker.Mock(),
+        pushgateway_metrics_runner=mocker.Mock(),
+        notify_runner=notify_runner,
+        app_config=app_config,
+        rest_server_config=rest_server_config,
     )
 
     @asynccontextmanager
@@ -36,36 +48,111 @@ async def test_create_lifespan_in_test_mode(mocker: MockerFixture) -> None:
     async with run():
         pass
 
-    polling_runner.start.assert_not_called()
-    polling_runner.stop.assert_not_awaited()
+    polling_supervisor.start.assert_not_called()
+    polling_supervisor.stop.assert_not_awaited()
     container.close.assert_awaited_once()
 
 
 def test_lifespan(mocker: MockerFixture) -> None:
-    """Проверяет корректную работу lifespan сообытий."""
+    """Проверяет корректную работу lifespan событий."""
     container = mocker.Mock(spec=AsyncContainer)
-    polling_runner = mocker.AsyncMock(PollerRunner)
 
-    request_container = mocker.AsyncMock()
+    grpc_config = mocker.Mock()
+    grpc_config.grpc_server_endpoint = "127.0.0.1:50051"
+    container.get = mocker.AsyncMock(return_value=grpc_config)
 
-    container_cm = mocker.AsyncMock()
-    container_cm.__aenter__.return_value = request_container
-    container_cm.__aexit__.return_value = None
+    polling_supervisor = mocker.Mock()
 
-    container.return_value = container_cm
+    notify_runner = mocker.Mock()
+    notify_runner.stop = mocker.AsyncMock()
 
-    app = create_app(polling_runner, container)
+    grpc_server = mocker.AsyncMock()
+
+    mocker.patch(
+        "infrastructure.rest_server.bootstrap.create_server",
+        return_value=grpc_server,
+    )
+
+    app_config = mocker.Mock()
+    app_config.test_mode = False
+    app_config.grpc_server_mode = True
+    app_config.limiter_mode = False
+
+    rest_server_config = mocker.Mock()
+
+    app = create_app(
+        polling_supervisor=polling_supervisor,
+        notify_runner=notify_runner,
+        tracked_links_metrics_runner=mocker.Mock(),
+        pushgateway_metrics_runner=mocker.Mock(),
+        container=container,
+        app_config=app_config,
+        rest_server_config=rest_server_config,
+    )
+
+    with TestClient(app):
+        polling_supervisor.start.assert_called_once()
+        notify_runner.start.assert_called_once_with(container=container)
+        grpc_server.start.assert_awaited_once()
+
+    polling_supervisor.stop.assert_called_once()
+    notify_runner.stop.assert_awaited_once()
+    grpc_server.stop.assert_awaited_once()
+    container.close.assert_awaited_once()
+
+
+def test_lifespan_with_errors(mocker: MockerFixture) -> None:
+    """Проверяет обработку ошибок в lifespan."""
+    container = mocker.Mock(spec=AsyncContainer)
+
+    grpc_config = mocker.Mock()
+    grpc_config.grpc_server_endpoint = "127.0.0.1:50051"
+    container.get = mocker.AsyncMock(return_value=grpc_config)
+
+    polling_supervisor = mocker.Mock()
+
+    notify_runner = mocker.Mock()
+    notify_runner.stop.side_effect = RuntimeError("test")
+
+    grpc_server = mocker.AsyncMock()
+
+    mocker.patch(
+        "infrastructure.rest_server.bootstrap.create_server",
+        return_value=grpc_server,
+    )
+
+    polling_supervisor.stop.side_effect = RuntimeError("test")
+    container.close.side_effect = RuntimeError("test")
+    grpc_server.stop.side_effect = RuntimeError("test")
+
+    app_config = mocker.Mock()
+    app_config.test_mode = False
+    app_config.grpc_server_mode = True
+    app_config.limiter_mode = False
+
+    rest_server_config = mocker.Mock()
+
+    app = create_app(
+        polling_supervisor,
+        notify_runner,
+        tracked_links_metrics_runner=mocker.Mock(),
+        pushgateway_metrics_runner=mocker.Mock(),
+        container=container,
+        app_config=app_config,
+        rest_server_config=rest_server_config,
+    )
 
     with TestClient(app) as _:
-        polling_runner.start.assert_called_once()
+        polling_supervisor.start.assert_called_once()
 
-    polling_runner.stop.assert_awaited_once()
+    polling_supervisor.stop.assert_called_once()
     container.close.assert_awaited_once()
 
 
 def test_create_app(mocker: MockerFixture) -> None:
     """Проверяет сборку FastAPI приложения."""
-    polling_runner = mocker.Mock()
+    polling_supervisor = mocker.Mock()
+    notify_runner = mocker.Mock()
     container = mocker.Mock()
     app_mock = mocker.Mock()
 
@@ -79,16 +166,38 @@ def test_create_app(mocker: MockerFixture) -> None:
 
     mocker.patch("infrastructure.rest_server.bootstrap.FastAPI", return_value=app_mock)
 
-    create_app(polling_runner=polling_runner, container=container)
+    app_config = mocker.Mock()
+    app_config.test_mode = False
+    app_config.grpc_server_mode = False
+    app_config.limiter_mode = False
+
+    rest_server_config = mocker.Mock()
+    rest_server_config.rest_server_host = "0.0.0.0"  # noqa: S104
+    rest_server_config.metrics_port = 8011
+
+    tracked_links_metrics_runner_mock = mocker.Mock()
+    pushgateway_metrics_runner_mock = mocker.Mock()
+    create_app(
+        polling_supervisor=polling_supervisor,
+        notify_runner=notify_runner,
+        tracked_links_metrics_runner=tracked_links_metrics_runner_mock,
+        pushgateway_metrics_runner=pushgateway_metrics_runner_mock,
+        container=container,
+        app_config=app_config,
+        rest_server_config=rest_server_config,
+    )
 
     create_lifespan_mock.assert_called_once_with(
-        container,
-        polling_runner,
-        test_mode=False,
-        grpc_mode=False,
+        container=container,
+        polling_supervisor=polling_supervisor,
+        tracked_links_metrics_runner=tracked_links_metrics_runner_mock,
+        pushgateway_metrics_runner=pushgateway_metrics_runner_mock,
+        notify_runner=notify_runner,
+        app_config=app_config,
+        rest_server_config=rest_server_config,
     )
     setup_dishka_mock.assert_called_once_with(container=container, app=app_mock)
 
     app_mock.middleware.assert_called_once_with("http")
     assert app_mock.include_router.call_count == 2  # noqa: PLR2004
-    assert app_mock.exception_handler.call_count == 7  # noqa: PLR2004
+    assert app_mock.exception_handler.call_count == 9  # noqa: PLR2004

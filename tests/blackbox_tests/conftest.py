@@ -1,16 +1,12 @@
 from collections.abc import Generator
-from datetime import UTC, datetime
 
 import pytest
-from dishka import Provider, Scope
 from fastapi.testclient import TestClient
 from pytest_mock import MockerFixture
 
-from application.dto.notification import LinkPollResultDTO
-from application.interfaces.clients.bot import IBotClient
-from application.interfaces.clients.github_client import IGitHubClient
-from application.interfaces.clients.stackoverflow_client import IStackoverflowClient
 from di.container import create_container
+from di.providers.clients.api.noop import ApiNoopClientsProvider
+from di.providers.clients.bot.noop import BotNoopClientsProvider
 from infrastructure.repositories.in_memory_storage import (
     chat_to_links,
     chats,
@@ -22,31 +18,7 @@ from infrastructure.rest_server.bootstrap import create_app
 
 
 @pytest.fixture
-def test_clients_provider(mocker: MockerFixture) -> Provider:
-    """Создает провайдер с замокаными http клиентами."""
-    provider = Provider(scope=Scope.APP)
-
-    github_client_mock = mocker.AsyncMock(spec=IGitHubClient)
-    github_client_mock.get.side_effect = lambda link: LinkPollResultDTO(
-        link=link,
-        last_updated_at=datetime.now(tz=UTC),
-    )
-
-    stackoverflow_client_mock = mocker.AsyncMock(spec=IStackoverflowClient)
-    bot_client_mock = mocker.AsyncMock(spec=IBotClient)
-
-    provider.provide(lambda: github_client_mock, provides=IGitHubClient)
-    provider.provide(lambda: stackoverflow_client_mock, provides=IStackoverflowClient)
-    provider.provide(lambda: bot_client_mock, provides=IBotClient)
-
-    return provider
-
-
-@pytest.fixture
-def client(
-    mocker: MockerFixture,
-    test_clients_provider: Provider,
-) -> Generator[TestClient, None, None]:
+def client(mocker: MockerFixture) -> Generator[TestClient, None, None]:
     """Создает клиент для тестирования FastAPI приложения."""
     chats.clear()
     links.clear()
@@ -54,9 +26,78 @@ def client(
     link_to_chats.clear()
     poll_state.clear()
 
-    container = create_container(clients_provider=test_clients_provider)
-    polling_runner = mocker.AsyncMock()
-    app = create_app(polling_runner, container, test_mode=True)
+    app_config = mocker.Mock()
+    app_config.test_mode = True
+    app_config.grpc_server_mode = False
+    app_config.limiter_mode = False
+    app_config.db_access_type = "IN_MEMORY"
+    app_config.bot_access_type = "REST"
+    app_config.cache_mode = False
+
+    container = create_container(
+        app_config=app_config,
+        external_api_clients_provider=ApiNoopClientsProvider(),
+        bot_client_provider=BotNoopClientsProvider(),
+    )
+    polling_supervisor = mocker.AsyncMock()
+    notify_runner = mocker.AsyncMock()
+
+    rest_server_config = mocker.Mock()
+
+    app = create_app(
+        polling_supervisor=polling_supervisor,
+        notify_runner=notify_runner,
+        tracked_links_metrics_runner=mocker.Mock(),
+        pushgateway_metrics_runner=mocker.Mock(),
+        container=container,
+        app_config=app_config,
+        rest_server_config=rest_server_config,
+    )
+
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def client_with_limiter(mocker: MockerFixture) -> Generator[TestClient, None, None]:
+    """Создает клиент для тестирования FastAPI приложения."""
+    chats.clear()
+    links.clear()
+    chat_to_links.clear()
+    link_to_chats.clear()
+    poll_state.clear()
+
+    app_config = mocker.Mock()
+    app_config.test_mode = True
+    app_config.grpc_server_mode = False
+    app_config.limiter_mode = True
+    app_config.db_access_type = "IN_MEMORY"
+    app_config.bot_access_type = "REST"
+    app_config.cache_mode = False
+
+    container = create_container(
+        app_config=app_config,
+        external_api_clients_provider=ApiNoopClientsProvider(),
+        bot_client_provider=BotNoopClientsProvider(),
+    )
+    polling_supervisor = mocker.AsyncMock()
+    notify_runner = mocker.AsyncMock()
+
+    rest_server_config = mocker.Mock()
+
+    rest_server_config.chat_router_rate_limit = "2/minute"
+    rest_server_config.link_router_rate_limit = "2/minute"
+    rest_server_config.global_service_limit = "100/minute"
+
+    app = create_app(
+        polling_supervisor=polling_supervisor,
+        notify_runner=notify_runner,
+        tracked_links_metrics_runner=mocker.Mock(),
+        pushgateway_metrics_runner=mocker.Mock(),
+        container=container,
+        app_config=app_config,
+        rest_server_config=rest_server_config,
+    )
 
     with TestClient(app) as test_client:
         yield test_client

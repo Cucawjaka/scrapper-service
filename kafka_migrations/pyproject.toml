@@ -1,0 +1,14 @@
+[tool.poetry]
+name = "backend-academy-2026-python-migrations"
+version = "0.1.0"
+description = "Kafka migrations"
+authors = [""]
+
+[tool.poetry.dependencies]
+python = "^3.12"
+confluent-kafka = "^2.14.0"
+pydantic-settings = "^2.13.1"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"

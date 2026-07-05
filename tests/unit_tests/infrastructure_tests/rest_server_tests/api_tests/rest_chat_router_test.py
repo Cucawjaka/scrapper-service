@@ -14,7 +14,12 @@ async def test_register_chat(
         "infrastructure.rest_server.api.chat_router.logger.info"
     )
 
-    result = await register_chat(use_case=mock_use_case, id=1)
+    result = await register_chat.__wrapped__(
+        use_case=mock_use_case,
+        id=1,
+        request=mocker.Mock(),
+        response=mocker.Mock(),
+    )
 
     assert result is None
     mock_use_case.execute.assert_awaited_once_with(chat_id=1)
@@ -34,7 +39,9 @@ async def test_delete_chat(
         "infrastructure.rest_server.api.chat_router.logger.info"
     )
 
-    result = await delete_chat(use_case=mock_use_case, id=1)
+    result = await delete_chat.__wrapped__(
+        use_case=mock_use_case, id=1, request=mocker.Mock(), response=mocker.Mock()
+    )
 
     assert result is None
     mock_use_case.execute.assert_awaited_once_with(1)

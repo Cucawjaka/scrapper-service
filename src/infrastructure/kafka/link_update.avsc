@@ -1,0 +1,44 @@
+{
+  "type": "record",
+  "name": "LinkUpdate",
+  "namespace": "linktracker.notification",
+  "fields": [
+    {
+      "name": "event_id",
+      "type": "long",
+      "doc": "ID события"
+    },
+    {
+      "name": "id",
+      "type": "string",
+      "doc": "ID ссылки"
+    },
+    {
+      "name": "url",
+      "type": "string",
+      "doc": "url ссылки"
+    },
+    {
+      "name": "description",
+      "type": "string",
+      "doc": "превью изменений по ссылке"
+    },
+    {
+      "name": "author",
+      "type": "string",
+      "doc": "автор события"
+    },
+    {
+      "name": "tgChatIds",
+      "type": {
+        "type": "array",
+        "items": "long"
+      },
+      "doc": "массив ID чатов"
+    },
+    {
+      "name": "trace_id",
+      "type": "string"
+    }
+  ]
+}

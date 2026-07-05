@@ -2,14 +2,18 @@ from typing import Annotated
 
 import structlog
 from dishka.integrations.fastapi import DishkaRoute, FromDishka
-from fastapi import APIRouter, Header
-from pydantic import HttpUrl
+from fastapi import APIRouter, Header, Request, Response
 
-from application.dto.link import LinkDTO, LinkToDeleteDTO
-from application.factories.link import LinkFactory
-from application.use_cases.list_links import ListLinksUseCase
-from application.use_cases.track_link import TrackLinkUseCase
-from application.use_cases.untrack_link import UntrackLinkUseCase
+from infrastructure.rest_server.handlers.interfaces import (
+    IListLinksHandler,
+    ITrackLinkHandler,
+    IUntrackLinkHandler,
+)
+from infrastructure.rest_server.limiter.key_funcs import headers_chat_key_func
+from infrastructure.rest_server.limiter.limiter import (
+    get_link_router_rate_limit,
+    limiter,
+)
 from infrastructure.schemas.schemas import (
     AddLinkRequest,
     ApiErrorResponse,
@@ -18,7 +22,7 @@ from infrastructure.schemas.schemas import (
     RemoveLinkRequest,
 )
 
-logger = structlog.getLogger(__name__)
+logger = structlog.get_logger(__name__)
 
 
 router = APIRouter(prefix="/links", tags=["links"], route_class=DishkaRoute)
@@ -35,20 +39,30 @@ router = APIRouter(prefix="/links", tags=["links"], route_class=DishkaRoute)
             "description": "Некорректные параметры запроса",
         },
         404: {"model": ApiErrorResponse, "description": "Чат не существует"},
+        429: {"description": "Превышен лимит запросов"},
     },
     summary="Получить все отслеживаемые ссылки",
 )
+@limiter.limit(
+    limit_value=get_link_router_rate_limit,
+    key_func=headers_chat_key_func,
+    override_defaults=False,
+)
 async def get_tracked_links(
+    request: Request,  # noqa: ARG001
     tg_chat_id: Annotated[int, Header(..., alias="Tg-Chat-Id")],
-    use_case: FromDishka[ListLinksUseCase],
+    handler: FromDishka[IListLinksHandler],
+    response: Response,  # noqa: ARG001
 ) -> ListLinksResponse:
     """Эндпоинт для получения запроса на выдачу списка отслеживаемых ссылок.
 
     Args:
-        use_case (Annotated[ListLinksUseCase, Depends): use case для выдачи
-            отслеживаемых ссылок
+        request (Request): обьект запроса
+        handler (FromDishka[IListLinksHandler]): handler для обработки запроса
+            с использованием кэша
         tg_chat_id (Annotated[int, Header, optional): id чата в телеграм, от которого
-            поступил запрос. Defaults to "Tg-Chat-Id")].
+            поступил запрос. Defaults to "Tg-Chat-Id")]
+        response (Response): обьект ответа
 
     Returns:
         ListLinksResponse: модель ответа API
@@ -56,19 +70,7 @@ async def get_tracked_links(
     """
     logger.info("Запрос на получения списка ссылок получен", chat_id=tg_chat_id)
 
-    links = await use_case.execute(chat_id=tg_chat_id)
-    return ListLinksResponse(
-        links=[
-            LinkResponse(
-                id=link.link.id,
-                url=HttpUrl(link.link.url),
-                tags=link.tags,
-                filters=link.filters,
-            )
-            for link in links
-        ],
-        size=len(links),
-    )
+    return await handler.handle(chat_id=tg_chat_id)
 
 
 @router.post(
@@ -83,24 +85,32 @@ async def get_tracked_links(
         },
         404: {"model": ApiErrorResponse, "description": "Чат не существует"},
         409: {"model": ApiErrorResponse, "description": "Ссылка уже отслеживается"},
+        429: {"description": "Превышен лимит запросов"},
     },
     summary="Добавить отслеживание ссылки",
 )
+@limiter.limit(
+    limit_value=get_link_router_rate_limit,
+    key_func=headers_chat_key_func,
+    override_defaults=False,
+)
 async def track_link(
+    request: Request,  # noqa: ARG001
     tg_chat_id: Annotated[int, Header(..., alias="Tg-Chat-Id")],
     body: AddLinkRequest,
-    use_case: FromDishka[TrackLinkUseCase],
-    link_factory: FromDishka[LinkFactory],
+    handler: FromDishka[ITrackLinkHandler],
+    response: Response,  # noqa: ARG001
 ) -> LinkResponse:
     """Эндпоинт для получения запроса на регистрацию ссылки.
 
     Args:
+        request (Request): обьект запроса
         body (AddLinkRequest): тело запроса
-        use_case (Annotated[TrackLinkUseCase, Depends): use case для начала отслеживания
-            ссылки.
         tg_chat_id (Annotated[int, Header, optional): id чата в телеграм, от которого
-            поступил запрос на отслеживание ссылки. Defaults to "Tg-Chat-Id")].
-        link_factory: фабрика для создания моделей ссылок
+            поступил запрос на отслеживание ссылки
+        handler (ITrackLinkHandler): handler для обработки запроса
+            с инвалидацией кэша
+        response (Response): обьект ответа
 
     Returns:
         LinkResponse: модель ответа API
@@ -112,17 +122,7 @@ async def track_link(
         link=body.link,
     )
 
-    link = LinkDTO(
-        link=link_factory.create(str_link=str(body.link)),
-        tags=body.tags,
-        chat_id=tg_chat_id,
-    )
-
-    await use_case.execute(link=link)
-
-    return LinkResponse(
-        id=link.link.id, url=body.link, tags=body.tags, filters=body.filters
-    )
+    return await handler.handle(chat_id=tg_chat_id, body=body)
 
 
 @router.delete(
@@ -139,22 +139,32 @@ async def track_link(
             "model": ApiErrorResponse,
             "description": "Чат не существует или ссылка не найдена",
         },
+        429: {"description": "Превышен лимит запросов"},
     },
     summary="Убрать отслеживание ссылки",
 )
+@limiter.limit(
+    limit_value=get_link_router_rate_limit,
+    key_func=headers_chat_key_func,
+    override_defaults=False,
+)
 async def untrack_link(
+    request: Request,  # noqa: ARG001
     tg_chat_id: Annotated[int, Header(..., alias="Tg-Chat-Id")],
     body: RemoveLinkRequest,
-    use_case: FromDishka[UntrackLinkUseCase],
+    handler: FromDishka[IUntrackLinkHandler],
+    response: Response,  # noqa: ARG001
 ) -> LinkResponse:
     """Эндпоинт для получения запроса на регистрацию ссылки.
 
     Args:
+        request (Request): обьект запроса
         body (RemoveLinkRequest): тело запроса
-        use_case (Annotated[TrackLinkUseCase, Depends): use case для удаления ссылки.
         tg_chat_id (Annotated[int, Header, optional): id чата в телеграм, от которого
-            поступил запрос на удаление ссылки. Defaults to "Tg-Chat-Id")].
-        link_factory: фабрика для создания моделей ссылок
+            поступил запрос на удаление ссылки. Defaults to "Tg-Chat-Id")]
+        handler (IUntrackLinkHandler): handler для обработки запроса
+            с инвалидацией кэша
+        response (Response): обьект ответа
 
     Returns:
         LinkResponse: модель ответа API
@@ -166,13 +176,4 @@ async def untrack_link(
         link=body.link,
     )
 
-    deleted_link = await use_case.execute(
-        link_delete_dto=LinkToDeleteDTO(url=str(body.link), chat_id=tg_chat_id)
-    )
-
-    return LinkResponse(
-        id=deleted_link.link.id,
-        url=body.link,
-        tags=deleted_link.tags,
-        filters=deleted_link.filters,
-    )
+    return await handler.handle(chat_id=tg_chat_id, body=body)

@@ -1,42 +1,42 @@
+from datetime import datetime
 from typing import Protocol
 
-from application.dto.notification import LinkPollResultDTO
+from application.dto.poll import GithubAPIContentDTO, GithubCheckUpdateDTO
 from domain.links.github import GitHubLink
 
 
 class IGitHubClient(Protocol):
     """Клиент для работы с сайтом github.com."""
 
-    async def get(self, link: GitHubLink) -> LinkPollResultDTO:
+    async def get(self, link: GitHubLink) -> GithubCheckUpdateDTO:
         """Возвращает время уведомления, связанное с ссылкой.
 
         Args:
             link (GitHubLink): класс представляющий ссылку
-            semaphore (asyncio.Semaphore): семафор для ограничения количества
-                параллельных запросов
 
         Returns:
-            LinkPollResultDTO: DTO ответа апи
+            GithubCheckUpdateDTO: DTO с информацией о последнем обновлении ссылки
 
         Raises:
             LinkIsIncorrectError: при некорректной ссылке
             LinkIsNotSupportedError: при неподдерживаемой ссылке
             IntegrationError: при ошибках интеграции
 
+
         """
         ...
 
-    async def get_many(
-        self, links: list[GitHubLink]
-    ) -> tuple[list[LinkPollResultDTO], dict[str, BaseException]]:
-        """Возвращает уведомления, связанные с несколькими ссылками.
+    async def get_events(
+        self, link: GitHubLink, fromdate: datetime
+    ) -> tuple[GithubAPIContentDTO, ...]:
+        """Возвращает события, которые произошли в репозитории по ссылке.
 
         Args:
-            links (list[GitHubLink]): список ссылок
+            link (GitHubLink): ссылка на репозиторий
+            fromdate (datetime): дата, с которой нужно получить события
 
         Returns:
-            tuple[list[LinkPollResultDTO], dict[str, BaseException]]: кортеж из списка
-                уведомлений и словаря ошибок
+            tuple[GithubAPIContentDTO, ...]: кортеж с событиями
 
         Raises:
             LinkIsIncorrectError: при некорректной ссылке

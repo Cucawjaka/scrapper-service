@@ -15,7 +15,17 @@ structlog = "^25.5.0"
 pydantic-settings = "^2.13.1"
 dishka = "^1.8.0"
 grpcio = "^1.78.0"
-testcontainers = "^4.14.1"
+asyncpg = "^0.31.0"
+sqlalchemy = {extras = ["asyncio"], version = "^2.0.48"}
+alembic = "^1.18.4"
+confluent-kafka = {extras = ["avro", "schemaregistry"], version = "^2.14.0"}
+tenacity = "^9.1.4"
+valkey-glide = "^2.3.1"
+slowapi = "^0.1.9"
+aiomisc = "^18.0.19"
+prometheus-client = "^0.25.0"
+psutil = "^7.2.2"
+prometheusrock = "^0.2.0"
 
 
 [tool.poetry.group.dev.dependencies]
@@ -30,6 +40,8 @@ pytest-repeat = "*"
 pytest-asyncio = "*"
 mypy = ">=1.19.1,<2.0.0"
 grpcio-tools = ">=1.78.0,<2.0.0"
+testcontainers = "^4.14.1"
+pytest-httpserver = "^1.1.5"
 
 [tool.ruff]
 line-length = 88
@@ -87,12 +99,16 @@ requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"
 
 [tool.pytest.ini_options]
-pythonpath = ["./src"]
+pythonpath = ["./src", "./tests"]
 filterwarnings = [
     "ignore:`dishka.integrations.starlette` will be removed in `dishka==2.0`:DeprecationWarning",
 ]
 markers = [
     "e2e: end-to-end tests against dockerized service",
+    "db_test: test database operations in testcontainer",
+    "kafka_test: test kafka operations in testcontainer",
+    "scrapper_kafka_bot: integration tests between two services",
+    "cache_test: test cache operations in testcontainer"
 ]
 
 [tool.mypy]
@@ -117,6 +133,14 @@ module = [
   "google.protobuf.*",
 ]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = [
+  "asyncpg",
+  "asyncpg.*",
+]
+ignore_missing_imports = true
+disable_error_code = ["import-untyped"]
 
 [[tool.mypy.overrides]]
 module = [

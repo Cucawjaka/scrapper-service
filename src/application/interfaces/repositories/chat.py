@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from typing import Protocol
 
 from application.dto.chat import ChatDTO
@@ -31,8 +32,10 @@ class IChatRepository(Protocol):
 
         """
 
-    async def is_exists(self, chat_id: int) -> bool:
-        """Проверяет, существует ли чат.
+    async def ensure_exists(self, chat_id: int) -> bool:
+        """Проверяет существование чата в текущей транзакции.
+
+        Если чат есть гарантирует его существование в текущей транзакции.
 
         Args:
             chat_id (int): id чата в телеграм
@@ -43,17 +46,17 @@ class IChatRepository(Protocol):
         """
         ...
 
-    async def get_all_by_link(self, link_url: str) -> list[int]:
-        """Получает все чаты, связанные с указанной ссылкой.
+    async def get_all_by_links(self, link_urls: Iterable[str]) -> dict[str, list[int]]:
+        """Получает все чаты, связанные с указанными ссылками.
 
         Args:
-            link_url (str): URL ссылки
+            link_urls (list[str]): список URL ссылкок
 
         Returns:
-            list[ChatDTO]: список чатов, связанных с ссылкой
+            dict[str, list[int]]: словарь из списка чатов, связанных с ссылками
 
         Raises:
-            LinkDoesNotExistError: при попытке получения чатов по несуществующей ссылке
+            IntegrationError: при ошибках интеграции с внешними сервисами
 
         """
         ...

@@ -1,6 +1,8 @@
+from typing import TypeGuard
+
 from application.dto.notification import LinkPollResultDTO
-from application.interfaces.clients.github_client import IGitHubClient
-from application.interfaces.clients.stackoverflow_client import IStackoverflowClient
+from application.dto.poll import PollingRequestDTO
+from application.interfaces.poller import IPoller
 from domain.links.abstract import AbstractLink
 from domain.links.github import GitHubLink
 from domain.links.stackoverflow import StackoverflowLink
@@ -11,56 +13,53 @@ class PollingService:
 
     def __init__(
         self,
-        github_client: IGitHubClient,
-        stackoverflow_client: IStackoverflowClient,
+        github_poller: IPoller[GitHubLink],
+        stackoverflow_poller: IPoller[StackoverflowLink],
     ) -> None:
-        self._github_client = github_client
-        self._stackoverflow_client = stackoverflow_client
+        self._github_poller = github_poller
+        self._stackoverflow_poller = stackoverflow_poller
 
-    async def check_link(self, link: AbstractLink) -> None:
-        """Опрашивает апи для получения информации о последнем обновлении ссылки.
+    def _is_github_request(
+        self,
+        request: PollingRequestDTO[AbstractLink],
+    ) -> TypeGuard[PollingRequestDTO[GitHubLink]]:
+        return isinstance(request.link, GitHubLink)
 
-        Args:
-            link (AbstractLink): ссылка для опроса
-
-        Raises:
-            LinkIsIncorrectError: при некорректной ссылке
-            LinkIsNotSupportedError: при неподдерживаемой ссылке
-            IntegrationError: при ошибках интеграции
-
-        """
-        if isinstance(link, GitHubLink):
-            await self._github_client.get(link)
-        elif isinstance(link, StackoverflowLink):
-            await self._stackoverflow_client.get(link)
+    def _is_stackoverflow_request(
+        self,
+        request: PollingRequestDTO[AbstractLink],
+    ) -> TypeGuard[PollingRequestDTO[StackoverflowLink]]:
+        return isinstance(request.link, StackoverflowLink)
 
     async def fetch_updates(
-        self, links: list[AbstractLink]
-    ) -> tuple[list[LinkPollResultDTO], dict[str, BaseException]]:
+        self, links: list[PollingRequestDTO[AbstractLink]]
+    ) -> tuple[list[LinkPollResultDTO], dict[AbstractLink, BaseException]]:
         """Опрашивает апи для получения информации о последнем обновлении ссылки.
 
         Args:
-            links (list[AbstractLink]): массив ссылок для опроса
+            links (list[PollingRequestDTO[AbstractLink]]): запросы на опрос ссылок.
 
         Returns:
-            tuple[list[LinkPollResultDTO], dict[str, BaseException]]: кортеж из списка
-                уведомлений и словаря ошибок
+            tuple[list[LinkPollResultDTO], dict[AbstractLink, BaseException]]: кортеж
+                из списка уведомлений и словаря ошибок
 
         """
-        github_links = [link for link in links if isinstance(link, GitHubLink)]
-        stackoverflow_links = [
-            link for link in links if isinstance(link, StackoverflowLink)
+        github_links: list[PollingRequestDTO[GitHubLink]] = [
+            link for link in links if self._is_github_request(link)
+        ]
+        stackoverflow_links: list[PollingRequestDTO[StackoverflowLink]] = [
+            link for link in links if self._is_stackoverflow_request(link)
         ]
 
-        github_links_results, github_errors = await self._github_client.get_many(
+        github_links_results, github_errors = await self._github_poller.poll_many(
             github_links
         )
         (
             stackoverflow_links_results,
             stackoverflow_errors,
-        ) = await self._stackoverflow_client.get_many(stackoverflow_links)
+        ) = await self._stackoverflow_poller.poll_many(stackoverflow_links)
 
-        errors: dict[str, BaseException] = {}
+        errors: dict[AbstractLink, BaseException] = {}
         errors.update(github_errors)
         errors.update(stackoverflow_errors)
 

@@ -1,36 +1,34 @@
 import pytest
 from pytest_mock import AsyncMockType, MockerFixture
 
-from application.dto.request_context import RequestContextDTO
-from application.interfaces.clients.bot import IBotClient
+from application.interfaces.poller import IPoller
 from application.interfaces.repositories.chat import IChatRepository
-from application.services.notification import NotificationService
+from application.services.formatter import FormatterService
+from application.services.notification_builder import NotificationBuilderService
 from application.services.polling import PollingService
-from infrastructure.clients.api.github import GitHubAPIClient
-from infrastructure.clients.api.stackoverflow import StackoverflowAPIClient
 
 
 @pytest.fixture
-def mock_github_client(mocker: MockerFixture) -> AsyncMockType:
-    """Создает мок клиента GitHubAPIClient."""
-    return mocker.AsyncMock(spec=GitHubAPIClient)
+def mock_github_poller(mocker: MockerFixture) -> AsyncMockType:
+    """Создает мок поллера GitHubAPIClient."""
+    return mocker.AsyncMock(spec=IPoller)
 
 
 @pytest.fixture
-def mock_stackoverflow_client(mocker: MockerFixture) -> AsyncMockType:
-    """Создает мок клиента StackoverflowAPIClient."""
-    return mocker.AsyncMock(spec=StackoverflowAPIClient)
+def mock_stackoverflow_poller(mocker: MockerFixture) -> AsyncMockType:
+    """Создает мок поллера StackoverflowAPIClient."""
+    return mocker.AsyncMock(spec=IPoller)
 
 
 @pytest.fixture
 def polling_service(
-    mock_github_client: AsyncMockType,
-    mock_stackoverflow_client: AsyncMockType,
+    mock_github_poller: AsyncMockType,
+    mock_stackoverflow_poller: AsyncMockType,
 ) -> PollingService:
     """Создает экземпляр PollingService."""
     return PollingService(
-        github_client=mock_github_client,
-        stackoverflow_client=mock_stackoverflow_client,
+        github_poller=mock_github_poller,
+        stackoverflow_poller=mock_stackoverflow_poller,
     )
 
 
@@ -41,24 +39,24 @@ def mock_chat_repository(mocker: MockerFixture) -> AsyncMockType:
 
 
 @pytest.fixture
-def mock_bot_client(mocker: MockerFixture) -> AsyncMockType:
-    """Создает мок интерфейса IBotClient."""
-    return mocker.AsyncMock(spec=IBotClient)
+def formatter_service() -> FormatterService:
+    """Создает экземпляр FormatterService."""
+    return FormatterService()
 
 
 @pytest.fixture
-def notification_service(
+def mock_formatter_service(mocker: MockerFixture) -> AsyncMockType:
+    """Создает мок экземпляра FormatterService."""
+    return mocker.Mock(spec=FormatterService)
+
+
+@pytest.fixture
+def notification_builder_service(
     mock_chat_repository: AsyncMockType,
-    mock_bot_client: AsyncMockType,
-) -> NotificationService:
+    mock_formatter_service: AsyncMockType,
+) -> NotificationBuilderService:
     """Создает экземпляр NotificationService."""
-    return NotificationService(
+    return NotificationBuilderService(
         chat_repository=mock_chat_repository,
-        bot_client=mock_bot_client,
+        formatter_service=mock_formatter_service,
     )
-
-
-@pytest.fixture
-def context() -> RequestContextDTO:
-    """Создает экземпляр RequestContextDTO для тестов."""
-    return RequestContextDTO(trace_id="test")

@@ -45,3 +45,21 @@ def test_invalid_delete_request(client: TestClient) -> None:
     assert response_shema.stacktrace == []
 
     assert response.status_code == 404  # noqa: PLR2004
+
+
+def test_post_rate_limiting(client_with_limiter: TestClient) -> None:
+    """Проверяет ограничение количества POST запросов."""
+    client_with_limiter.post("/tg-chat/1")
+    client_with_limiter.post("/tg-chat/1")
+    response = client_with_limiter.post("/tg-chat/1")
+
+    assert response.status_code == 429  # noqa: PLR2004
+
+
+def test_delete_rate_limiting(client_with_limiter: TestClient) -> None:
+    """Проверяет ограничение количества DELETE запросов."""
+    client_with_limiter.delete("/tg-chat/1")
+    client_with_limiter.delete("/tg-chat/1")
+    response = client_with_limiter.delete("/tg-chat/1")
+
+    assert response.status_code == 429  # noqa: PLR2004
